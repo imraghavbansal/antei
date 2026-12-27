@@ -8,11 +8,13 @@
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "action.yml"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/scan.test.js test/fix.test.js test/verify.test.js"
+    "test": "npm run build && node --test test/scan.test.js test/fix.test.js test/verify.test.js test/ci.test.js test/quarantine.test.js",
+    "prepublishOnly": "npm test"
   },
   "keywords": [
     "playwright",
@@ -49,11 +51,18 @@
     "./shadow": {
       "types": "./dist/shadow/fixture.d.ts",
       "default": "./dist/shadow/fixture.js"
+    },
+    "./test": {
+      "types": "./dist/shadow/fixture.d.ts",
+      "default": "./dist/shadow/fixture.js"
     }
   },
   "typesVersions": {
     "*": {
       "shadow": [
+        "dist/shadow/fixture.d.ts"
+      ],
+      "test": [
         "dist/shadow/fixture.d.ts"
       ]
     }

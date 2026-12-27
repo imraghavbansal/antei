@@ -5,15 +5,16 @@
 .ok{color:#0a7a32}.bad{color:#b00020}.warn{color:#a66b00}.muted{color:#666;font-size:13px}table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0 20px}
 td,th{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}.err{color:#888;font-size:12px;margin-top:2px}
 pre{background:#f5f5f5;padding:12px;border-radius:8px;white-space:pre-wrap}code{background:#f3f3f3;padding:1px 4px;border-radius:4px}</style></head><body>
-<h1>Flake proof</h1><p class="sub">demo · generated 2026-12-27 06:33 UTC by antei</p>
-<div class="cards"><div class="card"><div class="label">Before</div><div class="big bad">6/10</div>
-<div class="muted">runs passed · 1 flaky test(s) · 0 always failing · repeat 10× · retries 0</div></div><div class="arrow">→</div><div class="card"><div class="label">After</div><div class="big ok">10/10</div>
-<div class="muted">runs passed · 0 flaky test(s) · 0 always failing · repeat 10× · retries 0</div></div></div>
-<h2>Why it failed</h2><ul><li><b>API race (data late or out of order)</b>: 4 failure(s). <span class="muted">assertion saw a different value than expected (data arrived late or out of order): &quot;toBe(&quot;</span></li></ul>
-<h2>Before: every test</h2><table><tr><th>File</th><th>Test</th><th>Passed</th></tr><tr><td>orders.spec.ts</td><td>shows the orders<div class="err">Error: expect(received).toBe(expected) // Object.is equality  Expected: &quot;Loaded&quot;</div></td><td class="warn">6/10</td></tr></table><h2>After: every test</h2><table><tr><th>File</th><th>Test</th><th>Passed</th></tr><tr><td>orders.spec.ts</td><td>shows the orders</td><td class="ok">10/10</td></tr></table>
+<h1>Flake proof</h1><p class="sub">demo · generated 2026-12-27 08:19 UTC by antei</p>
+<div class="cards"><div class="card"><div class="label">Before</div><div class="big bad">0/10</div>
+<div class="muted">runs passed · 0 flaky test(s) · 1 always failing · repeat 10× · retries 0 · stress 0-1500 ms</div></div><div class="arrow">→</div><div class="card"><div class="label">After</div><div class="big ok">10/10</div>
+<div class="muted">runs passed · 0 flaky test(s) · 0 always failing · repeat 10× · retries 0 · stress 0-1500 ms</div></div></div>
+<h2>Why it failed</h2><ul><li><b>API race (data late or out of order)</b>: 10 failure(s). <span class="muted">assertion saw a different value than expected (data arrived late or out of order): &quot;toBe(&quot;</span></li></ul>
+<h2>Before: every test</h2><table><tr><th>File</th><th>Test</th><th>Passed</th></tr><tr><td>orders.spec.ts</td><td>shows the orders<div class="err">Error: expect(received).toBe(expected) // Object.is equality  Expected: &quot;Loaded&quot;</div></td><td class="bad">0/10</td></tr></table><h2>After: every test</h2><table><tr><th>File</th><th>Test</th><th>Passed</th></tr><tr><td>orders.spec.ts</td><td>shows the orders</td><td class="ok">10/10</td></tr></table>
+
 <h2>Static scan</h2><ul><li><b>1</b> × Retries hide flakes</li></ul><table><tr><th>Where</th><th>Issue</th><th>Code</th></tr><tr><td>playwright.config.ts:5</td><td>Retries hide flakes</td><td><code>retries: 2</code></td></tr></table>
 <h2>Paste into your PR</h2><pre>![flake-proof](https://img.shields.io/badge/flake--proof-10%2F10%20pass%2C%20retries%200-brightgreen)
 
-Flake check: **6/10 passed → 10/10 passed** (repeat 10×, retries 0, measured with antei)</pre>
+Flake check: **0/10 passed → 10/10 passed** (repeat 10×, retries 0, measured with antei)</pre>
 <p class="muted">Each test ran 10 times with retries off, one worker, so a flaky test can't pass on a retry.</p>
 </body></html>

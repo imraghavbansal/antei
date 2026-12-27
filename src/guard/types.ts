@@ -31,6 +31,8 @@ export interface FirewallConfig {
   unmatched?: "block" | "allow";
   /** Catch POST bodies that look like they carry a secret (off for tests: logins send passwords on purpose) */
   checkSecrets?: boolean;
+  /** Stress: hold every allowed XHR/fetch request for a random 0..delayMs before letting it through */
+  delayMs?: number;
   /** Called once for every request ejento decides on (for logs and benchmarks) */
   onDecision?: (event: DecisionEvent) => void;
 }
@@ -143,5 +145,7 @@ export interface FirewallSession {
   blockedRequests: FirewallDecision[];
   /** Risky actions answered with a fake success (shadow mode) */
   shadowActions: ShadowAction[];
+  /** API calls held back in stress mode */
+  delayed?: number;
   rollbacks: Array<{ fromStep: number; toSnapshotId: string; reason: string }>;
 }

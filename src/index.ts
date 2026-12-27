@@ -8,3 +8,5 @@ export { RequestInterceptor } from "./guard/interceptor";
 export { fakeResponse, formatReport as formatShadowReport } from "./guard/shadow";
 export { DEFAULT_FIREWALL_CONFIG } from "./guard/types";
 export type { FirewallConfig, DecisionEvent, ShadowAction } from "./guard/types";
+export { runCi, ciMarkdown, addedLines, failsAt } from "./ci";
+export * as quarantine from "./quarantine";

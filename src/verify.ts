@@ -27,6 +27,8 @@ export type VerifyRun = {
   tests: TestStat[];
   /** present when run with --shadow: risky requests answered with a fake success */
   shadow?: { faked: number; byEndpoint: Record<string, number>; testsWithFakes: number };
+  /** present when run with --stress */
+  stress?: { maxDelayMs: number };
 };
 
 const RULES: [Bucket, RegExp, string][] = [
@@ -98,15 +100,15 @@ function collectShadow(dir: string): VerifyRun["shadow"] {
   return { faked, byEndpoint, testsWithFakes };
 }
 
-export function runVerify(opts: { cwd: string; specs: string[]; repeat: number; label: string; project?: string; extra?: string[]; shadow?: boolean }): VerifyRun {
+export function runVerify(opts: { cwd: string; specs: string[]; repeat: number; label: string; project?: string; extra?: string[]; shadow?: boolean; stress?: number }): VerifyRun {
   const shadowDir = path.join(opts.cwd, ".antei", `shadow-${opts.label}`);
-  if (opts.shadow) fs.rmSync(shadowDir, { recursive: true, force: true });
+  if (opts.shadow || opts.stress) fs.rmSync(shadowDir, { recursive: true, force: true });
   const args = ["playwright", "test", ...opts.specs, `--repeat-each=${opts.repeat}`, "--retries=0", "--reporter=json", "--workers=1",
     ...(opts.project ? [`--project=${opts.project}`] : []), ...(opts.extra || [])];
   const t0 = Date.now();
   const res = spawnSync(process.platform === "win32" ? "npx.cmd" : "npx", args, {
     cwd: opts.cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, shell: process.platform === "win32",
-    env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: "", ...(opts.shadow ? { ANTEI_SHADOW: "1", ANTEI_SHADOW_DIR: shadowDir } : {}) },
+    env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: "", ...(opts.shadow ? { ANTEI_SHADOW: "1" } : {}), ...(opts.stress ? { ANTEI_STRESS: String(opts.stress) } : {}), ...(opts.shadow || opts.stress ? { ANTEI_SHADOW_DIR: shadowDir } : {}) },
   });
   const out = res.stdout || "";
   const jsonStart = out.indexOf("{");
@@ -116,6 +118,7 @@ export function runVerify(opts: { cwd: string; specs: string[]; repeat: number; 
     label: opts.label, when: new Date().toISOString(), command: "npx " + args.join(" "), repeat: opts.repeat,
     durationMs: Date.now() - t0, tests: parseReport(report, opts.cwd),
     ...(opts.shadow ? { shadow: collectShadow(shadowDir) } : {}),
+    ...(opts.stress ? { stress: { maxDelayMs: opts.stress } } : {}),
   };
 }
 

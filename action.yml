@@ -1,0 +1,23 @@
+name: antei flake check
+description: Flag flaky Playwright patterns (hard sleeps, un-awaited actions, brittle locators, networkidle, retries) that a pull request adds.
+branding:
+  icon: check-circle
+  color: green
+inputs:
+  fail-on:
+    description: "Fail the check when the PR adds issues at this severity or higher: high, medium, low or none (report only)"
+    default: "none"
+  base:
+    description: "Branch to compare against (default: the PR's base branch)"
+    default: ""
+  version:
+    description: "antei version from npm"
+    default: "latest"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        BASE="${{ inputs.base }}"
+        if [ -z "$BASE" ]; then BASE="origin/${GITHUB_BASE_REF:-main}"; fi
+        npx -y antei@${{ inputs.version }} ci --base "$BASE" --fail-on "${{ inputs.fail-on }}"

@@ -63,7 +63,7 @@ export function renderReport(opts: { project: string; scan?: { files: FileReport
     const t = totals(run);
     const cls = t.failed === 0 ? "ok" : "bad";
     return `<div class="card"><div class="label">${title}</div><div class="big ${cls}">${t.passed}/${t.runs}</div>
-<div class="muted">runs passed · ${t.flaky} flaky test(s) · ${t.broken} always failing · repeat ${run.repeat}× · retries 0</div></div>`;
+<div class="muted">runs passed · ${t.flaky} flaky test(s) · ${t.broken} always failing · repeat ${run.repeat}× · retries 0${run.stress ? ` · stress 0-${run.stress.maxDelayMs} ms` : ""}${run.shadow ? " · shadow mode" : ""}</div></div>`;
   };
   let scanHtml = "";
   if (scan) {

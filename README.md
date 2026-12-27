@@ -8,21 +8,22 @@ A flaky test passes on retry, so CI stays green while the bug ships. antei finds
 
 ## Measured on the demo project
 
-`examples/demo` is a real Playwright project whose data loads after 200 to 1400 ms, and a test written the way many are: `waitForTimeout(800)`, then read the text.
+`examples/demo` is a real Playwright project whose orders come from an API that answers in 200 to 1400 ms, and a test written the way many are: `waitForTimeout(800)`, then read the text.
 
 | | Runs passed (10×, retries 0) |
 |---|---|
-| Before: `waitForTimeout(800)` + `textContent()` | **6 / 10** (with the project's `retries: 2`, CI would show green) |
-| After: `await expect(...).toHaveText(...)` | **10 / 10** |
+| Before, normal run | **5 / 10**, flaky (with the project's `retries: 2`, CI would show green) |
+| Before, `--stress` (API calls held back 0-1500 ms) | **0 / 10**, the race is now impossible to miss |
+| After the fix (`await expect(...).toHaveText(...)`), `--stress` | **10 / 10** |
 
-The scan found all three causes in **8 ms** without launching a browser: the sleep, the `nth-child` locator, and `retries: 2`.
+The scan found all three causes in milliseconds without launching a browser: the sleep, the `nth-child` locator, and `retries: 2`.
 
 ## Shadow mode: burn in checkout tests without placing real orders
 
 You can't run a checkout test 10 times against staging if every run creates a real order, charges a test card or emails a customer. So those tests are the ones nobody burns in.
 
 ```ts
-import { test, expect } from "antei/shadow";   // instead of "@playwright/test"
+import { test, expect } from "antei/test";   // instead of "@playwright/test"
 ```
 
 ```bash
@@ -38,7 +39,29 @@ Measured on `examples/demo` (a checkout that creates an order on every click):
 | `antei verify --repeat 10` | 10 / 10 | **10** |
 | `antei verify --repeat 10 --shadow` | 10 / 10 | **0** (10 × `POST /api/orders` faked) |
 
-Tune what gets faked with `ANTEI_SHADOW_BLOCK` / `ANTEI_SHADOW_ALLOW` (comma-separated patterns). Without `--shadow` the import does nothing, so the same tests still run normally in CI.
+Tune what gets faked with `ANTEI_SHADOW_BLOCK` / `ANTEI_SHADOW_ALLOW` (comma-separated patterns). Without `--shadow` the import does nothing, so the same tests still run normally in CI. (`antei/shadow` still works as an alias.)
+
+## Stress mode: make a flaky test fail now, not in a week
+
+A test that fails 1 run in 20 takes a lot of reruns to catch. `--stress` holds every API call (fetch/XHR) back a random 0-1500 ms, so a test that only works when the server is fast fails within a few runs, and a properly written test still passes:
+
+```bash
+npx antei verify tests/orders.spec.ts --stress        # or --stress 3000 for a slower network
+```
+
+On the demo: 5/10 normally, **0/10 under stress** before the fix, **10/10 under stress** after it.
+
+## Quarantine with an expiry date
+
+Sometimes a flaky test has to stop blocking merges before someone can fix it. Quarantine it with an owner, a reason and an end date (max 30 days):
+
+```bash
+npx antei quarantine add "checkout › pays" --reason "stripe sandbox 502s" --owner nancy --days 14
+npx antei quarantine list
+npx antei quarantine check     # in CI: fails once an entry has expired
+```
+
+Tests imported from `antei/test` are skipped while quarantined, with the reason in the report. When the date passes they run again and `quarantine check` fails CI until the test is fixed or re-parked with a new reason, so a parked test can't be forgotten. The list lives in `.antei/quarantine.json`; commit it (if you ignore `.antei/`, add `!.antei/quarantine.json`).
 
 ## On real projects
 
@@ -55,8 +78,33 @@ npx antei verify tests/cart.spec.ts            # run it 10x, retries off: saved 
 # ...fix the test...
 npx antei verify tests/cart.spec.ts            # saved as "after"
 npx antei report               # flake-proof.html: before -> after, root cause, PR badge
+npx antei ci --fail-on high    # PR check: only issues this branch adds
 npx antei verify tests/checkout.spec.ts --shadow   # same, but risky requests are faked (see below)
+npx antei verify tests/orders.spec.ts --stress     # slow every API call to expose timing races
+npx antei quarantine add "test title" --reason "..." --days 14
 ```
+
+## Check every pull request
+
+Add this workflow and every PR gets a summary of the flake-prone patterns **it adds** (old debt in the same files isn't blamed on the PR):
+
+```yaml
+# .github/workflows/flake-check.yml
+name: flake check
+on: pull_request
+jobs:
+  antei:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # antei compares against the base branch
+      - uses: nancy6547/antei@main
+        with:
+          fail-on: high           # or "none" to only report
+```
+
+Locally: `npx antei ci --base origin/main --fail-on high`.
 
 ## What it finds
 
@@ -83,10 +131,10 @@ Runs are saved in `.antei/before.json` and `.antei/after.json`; `antei report` t
 
 ```bash
 npm install
-npm test        # builds, then 18 unit tests (scanner, fixer, classifier, report)
+npm test        # builds, then 22 unit tests (scanner, fixer, classifier, report, PR check, quarantine)
 ```
 
-End to end on the demo: `npm run build`, then `cd examples/demo && npm install --install-links && npx playwright install chromium && cd ../..`, then `node dist/cli.js verify examples/demo/tests/orders.spec.ts` (flaky test) or `node dist/cli.js verify examples/demo/tests/checkout.spec.ts --shadow` (shadow mode). `--install-links` copies antei into the demo instead of linking it, so Playwright isn't loaded twice.
+End to end on the demo: `npm run build`, then `cd examples/demo && npm install --install-links && npx playwright install chromium && cd ../..`, then `node dist/cli.js verify examples/demo/tests/orders.spec.ts` (flaky test) `--stress` to expose it faster, or `node dist/cli.js verify examples/demo/tests/checkout.spec.ts --shadow` (shadow mode). `--install-links` copies antei into the demo instead of linking it, so Playwright isn't loaded twice.
 
 ## Built from
 

@@ -1,14 +1,14 @@
-// A tiny "staging" app: an orders page whose data loads after 200-1400 ms,
+// A tiny "staging" app: an orders page whose data comes from an API that answers in 200-1400 ms,
 // and a checkout that creates a REAL order every time (counted at /api/orders/count).
 const http = require("http");
 let realOrders = 0;
 const ORDERS = `<!doctype html><html><body>
 <h1>Orders</h1><p id="status">Loading...</p><ul id="list"></ul>
 <script>
-  setTimeout(() => {
+  fetch('/api/orders').then((r) => r.json()).then((orders) => {
+    document.getElementById('list').innerHTML = orders.map((o) => '<li>' + o + '</li>').join('');
     document.getElementById('status').textContent = 'Loaded';
-    document.getElementById('list').innerHTML = '<li>Order #1</li><li>Order #2</li><li>Order #3</li>';
-  }, 200 + Math.random() * 1200);
+  });
 </script></body></html>`;
 const CHECKOUT = `<!doctype html><html><body>
 <h1>Checkout</h1><p>Wireless Headphones · Rs 2,499</p>
@@ -20,6 +20,13 @@ http.createServer((req, res) => {
     realOrders++;
     res.writeHead(200, { "content-type": "application/json" });
     return res.end(JSON.stringify({ ok: true, orderId: "REAL-" + realOrders }));
+  }
+  if (req.method === "GET" && req.url === "/api/orders") {
+    // like a real API: answers after 200-1400 ms
+    return setTimeout(() => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(["Order #1", "Order #2", "Order #3"]));
+    }, 200 + Math.random() * 1200);
   }
   if (req.url === "/api/orders/count") {
     res.writeHead(200, { "content-type": "application/json" });

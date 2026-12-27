@@ -2,7 +2,9 @@
 import * as fs from "fs";
 import * as path from "path";
 import { findConfig, findConfigsWithin, findSpecs } from "./files";
+import { ciMarkdown, failsAt, runCi } from "./ci";
 import { fixSource, unifiedDiff } from "./fix";
+import * as Q from "./quarantine";
 import { renderReport } from "./report";
 import { RULES, scanFiles } from "./scan";
 import { loadRun, runVerify, saveRun, totals } from "./verify";
@@ -12,11 +14,21 @@ const HELP = `antei: find, fix and prove flaky Playwright tests
   antei init [dir]                   detect your Playwright setup, scan, print a scorecard
   antei scan [dir] [--json]          sub-second static scan, no browser
   antei fix [dir] [--apply]          show safe fixes as a diff; --apply writes only provably safe ones
-  antei verify <spec...> [--repeat 10] [--label before|after] [--project name] [--shadow]
+  antei verify <spec...> [--repeat 10] [--label before|after] [--project name] [--shadow] [--stress [ms]]
                                      run just these specs N times with retries off and save the result
                                      --shadow: fake risky requests (checkout, payment, delete, send...)
                                      so tests can hit real staging with nothing real happening
-                                     (tests must import { test } from "antei/shadow")
+                                     --stress: hold every API call a random 0-1500 ms (or [ms]) so
+                                     timing races fail in a few runs instead of hiding
+                                     (--shadow and --stress need tests to import { test } from "antei/test")
+  antei ci [--base origin/main] [--fail-on high|medium|low|none]
+                                     PR check: only issues on lines this branch added; writes a
+                                     markdown summary (to the GitHub step summary on Actions)
+  antei quarantine add "<test title>" --reason "..." [--owner name] [--days 14]
+  antei quarantine list | remove "<test title>" | check
+                                     park a flaky test with an owner and an end date; tests imported
+                                     from "antei/test" are skipped until then; \`check\` fails CI once
+                                     an entry has expired, so parked tests can't be forgotten
   antei report [--out flake-proof.html]
                                      self-contained before/after report from your verify runs
 `;
@@ -31,7 +43,7 @@ const opt = (name: string, def?: string) => {
 const positional = (() => {
   const out: string[] = [];
   for (let i = 1; i < argv.length; i++) {
-    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project"].includes(argv[i].slice(2))) i++; continue; }
+    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project", "base", "fail-on", "reason", "owner", "days"].includes(argv[i].slice(2))) i++; continue; }
     out.push(argv[i]);
   }
   return out;
@@ -95,8 +107,10 @@ function doVerify() {
   const repeat = Number(opt("repeat", "10"));
   const label = opt("label", loadRun(cwd, "before") ? "after" : "before")!;
   const rel = specs.map((s) => path.relative(cwd, path.resolve(s)).replace(/\\/g, "/"));
-  console.log(`running ${rel.join(", ")} ${repeat}x with retries 0 (label: ${label})...`);
-  const run = runVerify({ cwd, specs: rel, repeat, label, project: opt("project"), shadow: flag("shadow") });
+  console.log(`running ${rel.filter((r) => !/^\d+$/.test(r)).join(", ")} ${repeat}x with retries 0 (label: ${label})${flag("stress") ? ", stress on" : ""}${flag("shadow") ? ", shadow on" : ""}...`);
+  const stressArg = opt("stress");
+  const stress = flag("stress") ? (stressArg && /^\d+$/.test(stressArg) ? Number(stressArg) : 1500) : 0;
+  const run = runVerify({ cwd, specs: rel.filter((r) => !/^\d+$/.test(r)), repeat, label, project: opt("project"), shadow: flag("shadow"), stress });
   const file = saveRun(cwd, run);
   const t = totals(run);
   const color = t.failed === 0 ? c.grn : c.red;
@@ -136,7 +150,64 @@ function doInit(dir: string) {
   console.log(`  antei fix ${dir}    see the fixes`);
 }
 
+function doQuarantine() {
+  const sub = positional[0];
+  const config = findConfig(process.cwd());
+  const root = config ? path.dirname(config) : process.cwd();
+  const file = Q.findQuarantineFile(root) || path.join(root, ".antei", "quarantine.json");
+  let entries = Q.load(file);
+  const now = new Date();
+  if (sub === "add") {
+    const name = positional[1];
+    const reason = opt("reason");
+    if (!name || !reason) { console.error('antei quarantine add "<test title>" --reason "why" [--owner name] [--days 14]'); process.exit(2); }
+    const days = Number(opt("days", "14"));
+    if (!(days > 0 && days <= 30)) { console.error("antei: --days must be between 1 and 30"); process.exit(2); }
+    entries = Q.add(entries, name, { days, reason, owner: opt("owner") });
+    Q.save(file, entries);
+    const e = entries.find((x) => x.test === name)!;
+    console.log(`quarantined "${name}" until ${e.expires}${e.owner ? ` (owner: ${e.owner})` : ""}\nsaved ${path.relative(process.cwd(), file)}; commit it so CI sees it`);
+  } else if (sub === "remove") {
+    const name = positional[1];
+    const before = entries.length;
+    entries = entries.filter((e) => e.test !== name);
+    Q.save(file, entries);
+    console.log(before === entries.length ? `not in quarantine: "${name}"` : `released "${name}"`);
+  } else if (sub === "list" || sub === undefined) {
+    if (!entries.length) return console.log("quarantine is empty");
+    for (const e of entries) {
+      const state = Q.isExpired(e, now) ? `${c.red}EXPIRED${c.r}` : `until ${e.expires}`;
+      console.log(`${state.padEnd(18)} ${e.test}  ${c.dim}${e.owner || "no owner"}: ${e.reason}${c.r}`);
+    }
+  } else if (sub === "check") {
+    const expired = entries.filter((e) => Q.isExpired(e, now));
+    if (!expired.length) { console.log(`quarantine ok: ${entries.length} parked test(s), none expired`); return; }
+    for (const e of expired) console.error(`${c.red}expired ${e.expires}${c.r}  ${e.test}  ${c.dim}${e.owner || "no owner"}: ${e.reason}${c.r}`);
+    console.error(`\n${expired.length} quarantined test(s) expired: fix them, or re-park with a new reason (antei quarantine add ... --days N)`);
+    process.exit(1);
+  } else {
+    console.error(`antei quarantine: unknown subcommand "${sub}"`); process.exit(2);
+  }
+}
+
+function doCi() {
+  const base = opt("base", process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : "origin/main")!;
+  const failOn = (opt("fail-on", "none") as "high" | "medium" | "low" | "none");
+  const res = runCi(process.cwd(), base);
+  const md = ciMarkdown(res);
+  console.log(md);
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n");
+  const out = opt("out");
+  if (out) fs.writeFileSync(out, md + "\n");
+  if (failOn !== "none" && failsAt(res, failOn)) {
+    console.error(`\nantei: failing because this PR adds ${failOn}-severity issues (--fail-on ${failOn})`);
+    process.exit(1);
+  }
+}
+
 switch (cmd) {
+  case "ci": doCi(); break;
+  case "quarantine": doQuarantine(); break;
   case "scan": doScan(positional[0] || ".", flag("json")); break;
   case "fix": doFix(positional[0] || ".", flag("apply")); break;
   case "verify": doVerify(); break;

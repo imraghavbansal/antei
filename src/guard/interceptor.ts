@@ -234,8 +234,12 @@ export class RequestInterceptor {
         await this.rollback(cdp, decision.reason);
       });
     } else {
-      // Let through
+      // Let through (after a random delay for API calls in stress mode)
       emit("allow");
+      if (this.config.delayMs && (req.resourceType === "XHR" || req.resourceType === "Fetch")) {
+        this.session.delayed = (this.session.delayed || 0) + 1;
+        await new Promise((r) => setTimeout(r, Math.random() * this.config.delayMs!));
+      }
       await cdp.send("Fetch.continueRequest", {
         requestId: req.requestId,
       });
