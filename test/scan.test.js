@@ -101,3 +101,11 @@ test("flags assertions that read the page once, not web-first ones or plain valu
 });`;
   assert.deepStrictEqual(scanSource(code).filter((x) => x.rule === "non-retrying-assert").map((x) => x.line), [2, 3]);
 });
+
+test("hand-written class names are not 'generated'; build hashes are", () => {
+  const { brittleReason } = require("../dist/scan");
+  assert.strictEqual(brittleReason(".mx_EventTile_line"), null);
+  assert.strictEqual(brittleReason(".card__title"), null);
+  assert.strictEqual(brittleReason(".css-1x9f2a"), "generated class name");
+  assert.strictEqual(brittleReason(".Button_root__x7Yq2"), "generated class name");
+});

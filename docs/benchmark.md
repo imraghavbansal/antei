@@ -24,14 +24,14 @@ When a team fixes a flaky Playwright test, would antei have pointed at the probl
 | Removed a hard sleep (`waitForTimeout`) | 24 | **20** |
 | Replaced `expect(await x.count())`-style checks with web-first assertions | 9 | **9** |
 | Added a missing `await` in front of an action or assertion | 6 | **6**, and `antei fix` wrote the same line the maintainers wrote in all 6 |
-| Switched to a better locator | 86 | 49 |
-| Added some other wait or assertion | 237 | 49 |
-| Changed test logic or test data | 327 | 8 |
-| **All fixes** | **775** | **110 (14%)** |
+| Switched to a better locator | 86 | 15 |
+| Added some other wait or assertion | 237 | 26 |
+| Changed test logic or test data | 327 | 4 |
+| **All fixes** | **775** | **64 (8%)** |
 
 Categories overlap (one fix can do several things), so the rows don't add up to the total.
 
-**What this says:** on the kinds of flakiness that live in the test code (sleeps, `networkidle`, `force`, missing `await`, read-once assertions), antei points at the real line in almost every case. But **most real flaky-test fixes (about 4 in 10) change test logic or data** that a scanner can't judge: shared state between parallel tests, hydration timing, app-specific waits. Static scanning alone catches 14% of real fixes. That is the case for `race`, `replay` and `verify`: they find flakiness by running the test, not by reading it.
+**What this says:** on the kinds of flakiness that live in the test code (sleeps, `networkidle`, `force`, missing `await`, read-once assertions), antei points at the real line in almost every case. But **most real flaky-test fixes (about 4 in 10) change test logic or data** that a scanner can't judge: shared state between parallel tests, hydration timing, app-specific waits. Static scanning alone catches 8% of real fixes. That is the case for `race`, `replay` and `verify`: they find flakiness by running the test, not by reading it.
 
 ### Hand-checked, 14 cases
 
@@ -45,14 +45,14 @@ Categories overlap (one fix can do several things), so the rows don't add up to 
 | 6 | Element `b39d7266f` | added `await` to un-awaited calls | flagged them; `antei fix` produced the same lines | ✅ found and fixed it |
 | 7 | Cal.diy `01a8f53ce` | `const n = await items.count(); expect(n).toBe(3)` → `expect.poll` | nothing | ❌ missed: antei only flags the inline `expect(await ...)` form |
 | 8 | Cal.diy `31f40764d` | added `waitFor({ state: "visible" })` before a click | nothing | ❌ missed (Playwright's click already waits; the real cause is likely elsewhere) |
-| 9 | Formbricks `58cf6e8ac` | clicks dropped before the page hydrates → click until the dialog shows | nothing | ❌ missed: hydration timing isn't visible in test code |
-| 10 | WooCommerce `5ed53847d` | parallel tests created the same template → added locks | unrelated findings | ❌ missed: shared state between tests |
+| 9 | Formbricks `58cf6e8ac` | clicks dropped before the page hydrates → click until the dialog shows; removed a `waitForTimeout(500)` | flagged the sleep | ✅ partly: found the sleep, missed the hydration cause in the other specs |
+| 10 | WooCommerce `5ed53847d` | parallel tests created the same template → added locks | script counted a hit (a read-once `count()` that was only re-indented) | ⚠️ false hit: the real cause was shared state between tests |
 | 11 | Element `d12a3738c` | wait for the room member list before going offline | unrelated findings | ❌ missed: app logic |
-| 12 | Gutenberg `19da6bfcf` | drag target 1px off because of pixel rounding | an unrelated sleep | ❌ missed: geometry |
-| 13 | Element `c46cfda7f` | rewrote a broken `waitForRoom` helper | script counted a hit (brittle locator nearby) | ⚠️ false hit: antei's finding wasn't the cause |
+| 12 | Gutenberg `19da6bfcf` | drag target 1px off because of pixel rounding | nothing | ❌ missed: geometry |
+| 13 | Element `c46cfda7f` | rewrote a broken `waitForRoom` helper | nothing (an earlier version wrongly flagged Element's class names here) | ❌ missed: helper logic |
 | 14 | Documenso `56c550c9d` | refactor that deleted a login helper | script counted a hit (sleep inside the deleted helper) | ⚠️ false hit: not a flake fix to that line |
 
-**Hand-checked score: antei pointed at the real cause in 6 of 14 cases, missed 6, and the automated script over-counted 2.** So the automated 14% above is somewhat optimistic.
+**Hand-checked score: antei pointed at the real cause in 7 of 14 cases (2 of them only partly), missed 5, and the automated script over-counted 2.** So the automated 8% above still over-counts a little.
 
 ### Speed
 
@@ -70,12 +70,13 @@ Re-running these exact old tests means booting each real app at that commit (dat
 
 ## What the benchmark changed in antei
 
-Running this found four gaps, now fixed (0.2.0):
+Running this found five gaps, now fixed (0.2.0):
 
 1. **Un-awaited web-first assertions and `locator.waitFor()`** weren't flagged. Missing-await fixes went from 1 of 6 caught to 6 of 6.
 2. **New rule: read-once assertions** (`expect(await locator.count()).toBe(0)`, `isVisible()`, `textContent()`, ...). Caught 9 of 9 real fixes of this pattern.
 3. **The "intentional sleep" check was too loose.** It skipped any sleep with a `toBeHidden()` within three lines, even when a click sat in between (case 5). Now a sleep counts as intentional only when the very next statement is the "should NOT happen" assertion.
 4. **The receiver check was too strict** for read-once assertions (`avatarLocator`, `classicProducts`), so 3 real cases were missed.
+5. **"Generated class name" was a false alarm on hand-written CSS.** It flagged Element's `.mx_RoomView_body` and Payload's `.upload__createNewToggler` (890 findings in Element alone, and some of the earlier "better locator" hits). Now only real build hashes count (`css-1x9f2a`, `sc-bdVaJa`, `Button_root__x7Yq2`). This lowered the overall score from 14% to 8%: those hits were luck, not diagnosis.
 
 ## Limits
 

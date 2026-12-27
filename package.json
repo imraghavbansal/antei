@@ -13,19 +13,22 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/scan.test.js test/fix.test.js test/verify.test.js test/ci.test.js test/quarantine.test.js test/race.test.js test/redact.test.js test/proof.test.js",
+    "test": "npm run build && node --test test/scan.test.js test/fix.test.js test/verify.test.js test/ci.test.js test/quarantine.test.js test/race.test.js test/redact.test.js test/proof.test.js test/eslint.test.js",
     "prepublishOnly": "npm test"
   },
   "keywords": [
-    "playwright",
-    "flaky-tests",
-    "testing",
+    "ai-agents",
     "ci",
     "codemod",
-    "shadow-mode",
     "e2e",
-    "ai-agents",
-    "staging"
+    "eslint",
+    "eslint-plugin",
+    "eslintplugin",
+    "flaky-tests",
+    "playwright",
+    "shadow-mode",
+    "staging",
+    "testing"
   ],
   "author": "Nancy Singh",
   "license": "MIT",
@@ -55,6 +58,10 @@
     "./test": {
       "types": "./dist/shadow/fixture.d.ts",
       "default": "./dist/shadow/fixture.js"
+    },
+    "./eslint": {
+      "types": "./dist/eslint.d.ts",
+      "default": "./dist/eslint.js"
     }
   },
   "typesVersions": {
@@ -64,6 +71,9 @@
       ],
       "test": [
         "dist/shadow/fixture.d.ts"
+      ],
+      "eslint": [
+        "dist/eslint.d.ts"
       ]
     }
   },

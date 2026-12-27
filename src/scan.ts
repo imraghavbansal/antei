@@ -109,7 +109,12 @@ export function brittleReason(sel: string): string | null {
   if (/^(xpath=|\/\/|\(\/\/)/.test(s)) return "XPath selector";
   if (/:nth-(child|of-type)\(/.test(s)) return "nth-child position";
   if (/>>\s*nth=\d/.test(s)) return "nth= position";
-  if (/\.(css|sc|jsx|emotion|styled)-[a-z0-9]{4,}/i.test(s) || /\.[a-z]+_[a-z0-9]{5,}/i.test(s)) return "generated class name";
+  // build-generated hashes (css-1x9f2a, sc-bdVaJa, jsx-3492, Button_root__x7Yq2) change on every build.
+  // Hand-written naming like .mx_RoomView_body or .btn_primary is stable, so it isn't flagged.
+  const lib = [...s.matchAll(/\.(css|sc|jsx|emotion|styled)-([a-zA-Z0-9]{4,})(?![\w-])/g)]
+    .some((m) => /\d/.test(m[2]) || (m[1] === "sc" && /[a-z]/.test(m[2]) && /[A-Z]/.test(m[2])));
+  const cssModule = [...s.matchAll(/\.[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9]+__([a-zA-Z0-9_-]{5})(?![\w-])/g)].some((m) => /\d/.test(m[1]));
+  if (lib || cssModule) return "generated class name";
   if (/^(role|text|data-testid|internal:|id=|label=|placeholder=)/.test(s)) return null;
   // ignore quoted text and (...) arguments like :has-text("Connect Apple"), then judge each comma-separated selector
   const bare = s.replace(/"[^"]*"|'[^']*'/g, '""').replace(/\([^()]*\)/g, "()");
