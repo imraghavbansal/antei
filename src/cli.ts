@@ -8,6 +8,11 @@ import * as Q from "./quarantine";
 import { renderReport } from "./report";
 import { RULES, scanFiles } from "./scan";
 import { loadRun, runVerify, saveRun, totals } from "./verify";
+import { hunt, type HuntReport } from "./race/hunt";
+import { writeRepro } from "./race/repro";
+import { playwrightCli } from "./race/runner";
+import { shortKey } from "./race/key";
+import { spawnSync } from "child_process";
 
 const HELP = `antei: find, fix and prove flaky Playwright tests
 
@@ -21,6 +26,10 @@ const HELP = `antei: find, fix and prove flaky Playwright tests
                                      --stress: hold every API call a random 0-1500 ms (or [ms]) so
                                      timing races fail in a few runs instead of hiding
                                      (--shadow and --stress need tests to import { test } from "antei/test")
+  antei race <spec> [-g "test title"] [--budget 60] [--workers 4] [--seed 1]
+                                     hold every API response and release them in chosen orders to find
+                                     the exact order that breaks the test ("fails when /api/cart arrives
+                                     before /api/user"), then write a repro test that fails every time
   antei ci [--base origin/main] [--fail-on high|medium|low|none]
                                      PR check: only issues on lines this branch added; writes a
                                      markdown summary (to the GitHub step summary on Actions)
@@ -43,7 +52,8 @@ const opt = (name: string, def?: string) => {
 const positional = (() => {
   const out: string[] = [];
   for (let i = 1; i < argv.length; i++) {
-    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project", "base", "fail-on", "reason", "owner", "days"].includes(argv[i].slice(2))) i++; continue; }
+    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project", "base", "fail-on", "reason", "owner", "days", "budget", "workers", "seed"].includes(argv[i].slice(2))) i++; continue; }
+    if (argv[i] === "-g") { i++; continue; }
     out.push(argv[i]);
   }
   return out;
@@ -127,16 +137,69 @@ function doVerify() {
   console.log(label === "before" ? `\nnext: fix the test, then \`antei verify ${specs.join(" ")}\` again (saved as "after"), then \`antei report\`` : `\nnext: antei report`);
 }
 
+export function loadRaces(cwd: string): HuntReport[] {
+  const f = path.join(cwd, ".antei", "race.json");
+  return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")) : [];
+}
+
+async function doRace() {
+  const spec = positional[0];
+  if (!spec || !fs.existsSync(spec)) {
+    console.error('usage: antei race <spec> [-g "test title"] [--budget 60] [--workers 4] [--seed 1]');
+    process.exit(2);
+  }
+  const config = findConfig(path.dirname(path.resolve(spec)));
+  const cwd = config ? path.dirname(config) : process.cwd();
+  const file = path.relative(cwd, path.resolve(spec)).replace(/\\/g, "/");
+  const gi = argv.indexOf("-g");
+  let titles: string[];
+  if (gi >= 0 && argv[gi + 1]) titles = [argv[gi + 1]];
+  else {
+    const r = spawnSync(process.execPath, [playwrightCli(cwd), "test", file, "--list", "--reporter", "json"], { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    const found: string[] = [];
+    const walk = (s: any) => { for (const sp of s.specs ?? []) found.push(sp.title); for (const sub of s.suites ?? []) walk(sub); };
+    try { for (const s of JSON.parse(r.stdout.slice(r.stdout.indexOf("{"))).suites ?? []) walk(s); } catch {}
+    titles = [...new Set(found)];
+  }
+  if (!titles.length) { console.error("antei race: no tests found in " + spec); process.exit(2); }
+  const reports = loadRaces(cwd);
+  for (const title of titles) {
+    console.log(`\n${c.b}● ${title}${c.r}`);
+    const r = await hunt({
+      file, title, cwd,
+      budget: Number(opt("budget", "60")), workers: Number(opt("workers", "4")), seed: Number(opt("seed", "1")),
+      log: (m) => console.log(`${c.dim}  ${m}${c.r}`),
+    });
+    if (r.verdict === "race-found") {
+      const rule = r.rules.map(([a, b]) => `${shortKey(a)} arrives before ${shortKey(b)}`).join(" AND ");
+      console.log(`  ${c.red}${c.b}RACE FOUND${c.r} fails when ${rule}`);
+      console.log(`  first failure on run ${r.runsToFailure}; minimal order fails ${r.confirm!.failed}/${r.confirm!.runs}; ${(r.ms / 1000).toFixed(1)}s`);
+    } else if (r.verdict === "fails-without-reordering") console.log(`  fails even in normal order: not a response-order race (try antei verify)`);
+    else console.log(`  ${c.grn}no response-order race${c.r} in ${r.explored} orders`);
+    const at = reports.findIndex((x) => x.file === file && x.test === title);
+    if (at >= 0) reports[at] = r; else reports.push(r);
+    fs.mkdirSync(path.join(cwd, ".antei"), { recursive: true });
+    fs.writeFileSync(path.join(cwd, ".antei", "race.json"), JSON.stringify(reports, null, 2));
+  }
+  const races = reports.filter((r) => r.file === file && r.verdict === "race-found").map((r) => ({ title: r.test, rules: r.rules }));
+  if (races.length) {
+    const repro = writeRepro(path.join(cwd, file), races);
+    console.log(`\nrepro test that fails every time (needs only @playwright/test): ${path.relative(process.cwd(), repro)}`);
+  }
+  console.log(`next: antei report   (adds the race to flake-proof.html)`);
+}
+
 function doReport() {
   const config = findConfig(process.cwd());
   const cwd = config ? path.dirname(config) : process.cwd();
   const before = loadRun(cwd, "before"), after = loadRun(cwd, "after");
-  if (!before && !after) { console.error("antei report: no verify runs yet. Run `antei verify <spec>` first."); process.exit(2); }
+  const races = loadRaces(cwd);
+  if (!before && !after && !races.length) { console.error("antei report: no runs yet. Run `antei verify <spec>` or `antei race <spec>` first."); process.exit(2); }
   const raw = scanFiles(findSpecs(cwd), config);
   const rel = <T extends { file: string }>(x: T): T => ({ ...x, file: path.relative(cwd, x.file).replace(/\\/g, "/") });
   const scan = { ...raw, files: raw.files.map((f) => ({ ...rel(f), findings: f.findings.map(rel) })), config: raw.config.map(rel) };
   const out = opt("out", path.join(cwd, "flake-proof.html"))!;
-  fs.writeFileSync(out, renderReport({ project: path.basename(cwd), scan, before, after }));
+  fs.writeFileSync(out, renderReport({ project: path.basename(cwd), scan, before, after, races }));
   console.log(`wrote ${path.relative(process.cwd(), out) || out}`);
 }
 
@@ -211,6 +274,7 @@ switch (cmd) {
   case "scan": doScan(positional[0] || ".", flag("json")); break;
   case "fix": doFix(positional[0] || ".", flag("apply")); break;
   case "verify": doVerify(); break;
+  case "race": doRace().catch((e) => { console.error(e.message || e); process.exit(1); }); break;
   case "report": doReport(); break;
   case "init": doInit(positional[0] || "."); break;
   case undefined: case "-h": case "--help": case "help": console.log(HELP); break;

@@ -5,6 +5,8 @@
 import { FileReport, Finding, RULES, Rule } from "./scan";
 import { suggestionFor } from "./fix";
 import { Bucket, TestStat, VerifyRun, totals } from "./verify";
+import type { HuntReport } from "./race/hunt";
+import { shortKey } from "./race/key";
 
 const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
@@ -18,6 +20,12 @@ const BUCKET: Record<Bucket, { label: string; fix: string }> = {
   locator: { label: "Ambiguous locator", fix: "The locator matched several elements. Make it unique: <code>getByRole(..., { name })</code> or <code>getByTestId</code>." },
   unknown: { label: "Unclassified", fix: "No known pattern in the error. Open the trace for one failing run." },
 };
+
+const strip_ = (h: string) => h.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const RULES_TAIL = "Rules: change only what's needed in this test. Don't add waitForTimeout, sleeps or retries. Prefer web-first assertions (expect(locator).toBeVisible / toHaveText / toHaveCount) and getByRole / getByTestId locators.";
+function copyBtn(prompt: string) {
+  return `<button class="cp" data-copy="${esc(prompt)}">Copy fix prompt for Cursor / Claude</button>`;
+}
 
 const SEV_ORDER = { high: 0, medium: 1, low: 2 } as const;
 
@@ -68,7 +76,9 @@ function runsSection(title: string, run: VerifyRun) {
   const rows = run.tests.map((t) => {
     const cls = t.failed === 0 ? "ok" : t.passed === 0 ? "bad" : "warn";
     const avg = t.totalMs && t.runs ? `${(t.totalMs / t.runs / 1000).toFixed(1)}s` : "";
-    const err = t.errors[0] ? `<div class="err">${esc(t.errors[0].message.slice(0, 220))}</div>` : "";
+    const e0 = t.errors[0];
+    const prompt = e0 ? [`Fix a flaky Playwright test. It failed ${t.failed} of ${t.runs} runs with retries off.`, `Test: "${t.title}" in ${t.file}`, `Error: ${e0.message.slice(0, 600)}`, `Likely cause: ${BUCKET[e0.bucket].label}. ${strip_(BUCKET[e0.bucket].fix)}`, RULES_TAIL, `Then prove it: npx antei verify ${t.file} --repeat 10 --stress`].join("\n") : "";
+    const err = e0 ? `<div class="err">${esc(e0.message.slice(0, 220))}</div>${t.passed < t.runs ? copyBtn(prompt) : ""}` : "";
     return `<tr><td><div class="tname">${esc(t.title)}</div><div class="fname">${esc(t.file)}</div>${err}</td><td>${strip(t)}</td><td class="num ${cls}">${t.passed}/${t.runs}</td><td class="num muted">${avg}</td></tr>`;
   }).join("");
   return `<section><h2>${title}</h2><table><thead><tr><th>Test</th><th>Every run</th><th class="num">Passed</th><th class="num">Avg</th></tr></thead><tbody>${rows}</tbody></table></section>`;
@@ -100,7 +110,8 @@ function scanSection(scan: { files: FileReport[]; config: Finding[] }) {
       const s = suggestionFor(f);
       const [head, ...rest] = (s || "").split("\n");
       const example = rest.map((l) => l.trim()).filter(Boolean).join("\n");
-      return `<li><div class="where">${esc(f.file)}:${f.line}</div><pre class="code">${esc(f.snippet)}</pre>${s ? `<div class="suggest">${esc(head.replace(/, e\.g\.$/, ""))}${example ? ", for example:" : ""}</div>${example ? `<pre class="code eg">${esc(example)}</pre>` : ""}` : ""}</li>`;
+      const prompt = [`Fix a flaky Playwright test.`, `File: ${f.file}:${f.line}`, `Code: ${f.snippet}`, `Problem: ${RULES[rule].title}. ${RULES[rule].why}`, s ? `Suggested fix: ${s.replace(/\s+/g, " ").trim()}` : "", RULES_TAIL, `Then prove it: npx antei verify ${f.file} --repeat 10 --stress`].filter(Boolean).join("\n");
+      return `<li><div class="where">${esc(f.file)}:${f.line}</div><pre class="code">${esc(f.snippet)}</pre>${s ? `<div class="suggest">${esc(head.replace(/, e\.g\.$/, ""))}${example ? ", for example:" : ""}</div>${example ? `<pre class="code eg">${esc(example)}</pre>` : ""}` : ""}${copyBtn(prompt)}</li>`;
     }).join("");
     const more = fs.length > 8 ? `<div class="muted">+ ${fs.length - 8} more</div>` : "";
     return `<details ${fs[0].severity === "high" ? "open" : ""}><summary><span class="pill ${fs[0].severity}">${fs[0].severity}</span> <b>${esc(RULES[rule].title)}</b> <span class="muted">× ${fs.length}</span></summary>
@@ -117,10 +128,30 @@ function shadowSection(run: VerifyRun | null) {
   ${rows ? `<table><thead><tr><th>Endpoint</th><th class="num">Times faked</th></tr></thead><tbody>${rows}</tbody></table>` : ""}</section>`;
 }
 
-export function renderReport(opts: { project: string; scan?: { files: FileReport[]; config: Finding[] }; before: VerifyRun | null; after: VerifyRun | null }): string {
+function raceSection(races: HuntReport[]) {
+  if (!races.length) return "";
+  const rows = races.map((r) => {
+    if (r.verdict === "race-found") {
+      const rule = r.rules.map(([a, b]) => `<code>${esc(shortKey(a))}</code> arrives before <code>${esc(shortKey(b))}</code>`).join(" and ");
+      const err = r.failing?.error ? `<div class="err">${esc(r.failing.error.split("\n")[0].slice(0, 220))}</div>` : "";
+      const order = r.minimalOrder ? `<div class="order">${r.minimalOrder.map((k) => `<span>${esc(shortKey(k))}</span>`).join("<i>→</i>")}</div>` : "";
+      const prompt = [`Fix a race condition in a Playwright test (and probably in the app).`, `Test: "${r.test}" in ${r.file}`, `It fails every time when ${r.rules.map(([a, b]) => `${shortKey(a)} arrives before ${shortKey(b)}`).join(" and ")}.`, r.failing?.error ? `Error: ${r.failing.error.split("\n")[0]}` : "", `The page must not depend on which response comes back first: render only after both are loaded, or ignore stale responses. In the test, wait for the final state with a retrying assertion.`, `Prove it: run the generated *.race-repro.spec.ts file. It must pass.`].filter(Boolean).join("\n");
+      return `<div class="race found"><div class="race-head"><span class="pill high">race found</span> <b>${esc(r.test)}</b></div>
+        <p>Fails when ${rule}. First failure on run ${r.runsToFailure}; the exact order then failed ${r.confirm?.failed}/${r.confirm?.runs} times.</p>${order}${err}
+        <div class="muted small">A test that forces this order and fails every time was written next to the spec (<code>*.race-repro.spec.ts</code>). It needs only @playwright/test, so you can attach it to a bug report.</div>${copyBtn(prompt)}</div>`;
+    }
+    if (r.verdict === "fails-without-reordering") return `<div class="race"><b>${esc(r.test)}</b> <span class="muted">fails in the normal order too, so the cause is not response order.</span></div>`;
+    return `<div class="race"><span class="pill low">no race</span> <b>${esc(r.test)}</b> <span class="muted">${r.explored} response orders tried, none broke it.</span></div>`;
+  }).join("");
+  return `<section><h2>Response-order races <span class="muted small">which API answer arriving first breaks the test</span></h2>${rows}</section>`;
+}
+
+export function renderReport(opts: { project: string; scan?: { files: FileReport[]; config: Finding[] }; before: VerifyRun | null; after: VerifyRun | null; races?: HuntReport[] }): string {
   const { before, after, scan } = opts;
+  const races = opts.races || [];
   const main = after || before;
-  const v = main ? verdict(before, after) : null;
+  const found = races.filter((r) => r.verdict === "race-found");
+  const v = main ? verdict(before, after) : found.length ? { cls: "bad", title: `${found.length} race(s) found`, text: "The exact response order that breaks each test is below, with a repro test that fails every time." } : races.length ? { cls: "good", title: "No response-order races", text: `${races.length} test(s) checked.` } : null;
   const md = prBadgeMarkdown(before, after);
   const stats: string[] = [];
   const cond = (r: VerifyRun) => [r.stress ? `API calls slowed 0-${r.stress.maxDelayMs} ms` : "normal run", r.shadow ? "shadow mode" : ""].filter(Boolean).join(", ");
@@ -171,6 +202,9 @@ pre.code{padding:8px 10px;margin:4px 0;font-size:13px;white-space:pre-wrap;word-
 .suggest{font-size:13px;margin-top:6px}pre.code.eg{border-left:3px solid var(--accent)}.suggest::before{content:"→ ";color:var(--accent);font-weight:700}
 .md{position:relative}.md pre{background:var(--code);padding:14px;border-radius:10px;white-space:pre-wrap;font:13px ui-monospace,Menlo,Consolas,monospace;margin:0}
 button{position:absolute;top:10px;right:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+button.cp{position:static;margin-top:8px;font-size:12px;padding:4px 10px;color:var(--accent)}
+.race{padding:12px 0;border-bottom:1px solid var(--line)}.race:last-child{border-bottom:0}.race p{margin:6px 0}
+.order{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}.order span{font:12px ui-monospace,Menlo,Consolas,monospace;background:var(--code);padding:3px 8px;border-radius:6px}.order i{color:var(--muted);font-style:normal}
 footer{margin-top:24px;color:var(--muted);font-size:13px}
 @media print{body{background:#fff}section,.verdict,.stat{break-inside:avoid}button{display:none}details{display:block}details>*{display:block}}
 </style></head><body><div class="wrap">
@@ -180,9 +214,10 @@ ${stats.length ? `<div class="stats">${stats.join("")}</div>` : ""}
 ${main ? causes(before || main) : ""}
 ${before ? runsSection(after ? "Before: every run" : "Every run", before) : ""}
 ${after ? runsSection("After: every run", after) : ""}
+${raceSection(races)}
 ${shadowSection(main)}
 ${scan ? scanSection(scan) : ""}
 ${md ? `<section><h2>Paste into your PR</h2><div class="md"><button onclick="navigator.clipboard.writeText(document.getElementById('md').innerText).then(()=>{this.textContent='Copied'})">Copy</button><pre id="md">${esc(md)}</pre></div></section>` : ""}
-<footer>Each test ran ${main?.repeat ?? "-"} times with retries off and one worker, so a flaky test can't pass on a retry.${main ? ` Command: <code>${esc(main.command)}</code>` : ""}</footer>
-</div></body></html>`;
+${main ? `<footer>Each test ran ${main.repeat} times with retries off and one worker, so a flaky test can't pass on a retry. Command: <code>${esc(main.command)}</code></footer>` : ""}
+</div><script>document.querySelectorAll("button.cp").forEach(function(b){b.onclick=function(){navigator.clipboard.writeText(b.getAttribute("data-copy")).then(function(){var t=b.textContent;b.textContent="Copied, paste into your AI editor";setTimeout(function(){b.textContent=t},2000)})}})</script></body></html>`;
 }

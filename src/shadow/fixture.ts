@@ -11,6 +11,8 @@
  *                      happens. Every faked request is recorded.
  *   ANTEI_STRESS=<ms>  (`antei verify --stress`) every API call is held back a random
  *                      0..ms, so timing races show up in a few runs instead of hiding.
+ *   ANTEI_RACE_PLAN    (`antei race`) every API response is held and released in an order
+ *                      antei picks, to find the order that breaks the test.
  *   quarantine         tests listed in .antei/quarantine.json (and not expired) are
  *                      skipped with their reason; see `antei quarantine`.
  *
@@ -22,6 +24,10 @@ import * as path from "path";
 import { RequestInterceptor } from "../guard/interceptor";
 import { DEFAULT_FIREWALL_CONFIG } from "../guard/types";
 import { activeQuarantine, findQuarantineFile } from "../quarantine";
+import { Controller } from "../race/controller";
+import type { Plan, RunResult } from "../race/types";
+
+const racePlan: Plan | null = process.env.ANTEI_RACE_PLAN ? JSON.parse(fs.readFileSync(process.env.ANTEI_RACE_PLAN, "utf8")) : null;
 
 export const DEFAULT_SHADOW_BLOCK = [
   "checkout", "purchase", "payment", "/pay\\b", "/orders?\\b", "subscribe", "/delete", "/remove", "transfer",
@@ -44,6 +50,27 @@ export const test = base.extend<{}>({
     if (qFile) {
       const q = activeQuarantine(qFile, testInfo.titlePath.slice(1).join(" › "), new Date());
       if (q) testInfo.skip(true, `quarantined until ${q.expires} (${q.owner || "no owner"}): ${q.reason}`);
+    }
+    if (racePlan) {
+      const index = testInfo.repeatEachIndex;
+      const schedule = racePlan.schedules[index] ?? null;
+      const ctl = new Controller(page, schedule);
+      await ctl.attach();
+      try {
+        await use(page);
+      } finally {
+        await ctl.detach().catch(() => {});
+        const failed = testInfo.errors.length > 0 || (testInfo.status !== undefined && testInfo.status !== testInfo.expectedStatus);
+        const result: RunResult = {
+          index, title: testInfo.title, schedule, status: failed ? "failed" : "passed",
+          error: testInfo.errors[0]?.message?.replace(/\x1b\[[0-9;]*m/g, "").split("\n").slice(0, 6).join("\n"),
+          releaseOrder: ctl.releaseOrder(), events: ctl.events,
+        };
+        const out = process.env.ANTEI_RACE_OUT!;
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, `run-${index}.json`), JSON.stringify(result));
+      }
+      return;
     }
     const shadow = shadowEnabled();
     const delay = stressMs();

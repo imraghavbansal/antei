@@ -51,6 +51,22 @@ npx antei verify tests/orders.spec.ts --stress        # or --stress 3000 for a s
 
 On the demo: 5/10 normally, **0/10 under stress** before the fix, **10/10 under stress** after it.
 
+## Race mode: find which API answer arriving first breaks the test
+
+Some flaky tests fail only when two responses come back in an unlucky order, like the cart loading before the user's currency. Reruns almost never catch that. `antei race` holds every API response and releases them in orders it picks, then shrinks the failure down to one sentence:
+
+```
+npx antei race tests/cart.spec.ts
+
+● cart shows the total in the user's currency
+  RACE FOUND fails when /api/cart arrives before /api/user
+  first failure on run 4; minimal order fails 5/5
+
+repro test that fails every time (needs only @playwright/test): tests/cart.race-repro.spec.ts
+```
+
+On the demo cart page, **20 normal runs all passed** with the bug hidden. `antei race` found it **on run 4**, and the generated repro failed **5/5**. You can attach the repro to a bug report and anyone can see the bug, no antei needed.
+
 ## Quarantine with an expiry date
 
 Sometimes a flaky test has to stop blocking merges before someone can fix it. Quarantine it with an owner, a reason and an end date (max 30 days):
@@ -138,7 +154,7 @@ End to end on the demo: `npm run build`, then `cd examples/demo && npm install -
 
 ## Built from
 
-[Zeitaku](https://github.com/nancy6547/zeitaku) (sleep detection), [Junban](https://github.com/nancy6547/junban) (API race ordering) and [Saisei](https://github.com/nancy6547/saisei) (record and replay). Shadow mode comes from [ejento](https://github.com/nancy6547/ejento). Race reproduction and HAR replay from Junban and Saisei are the next commands to land here.
+[Zeitaku](https://github.com/nancy6547/zeitaku) (sleep detection and fixes), [Junban](https://github.com/nancy6547/junban) (`antei race`: response-order races and repro tests) and [ejento](https://github.com/nancy6547/ejento) (shadow and stress modes). HAR record and replay from [Saisei](https://github.com/nancy6547/saisei) is next.
 
 ## License
 
