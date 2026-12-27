@@ -16,6 +16,10 @@ export type TestStat = {
   passed: number;
   failed: number;
   errors: { message: string; bucket: Bucket; evidence: string }[];
+  /** every run in order: "p" passed, "f" failed */
+  outcomes?: ("p" | "f")[];
+  /** total time of all runs, ms */
+  totalMs?: number;
 };
 
 export type VerifyRun = {
@@ -61,11 +65,13 @@ export function parseReport(report: any, root: string): TestStat[] {
       const file = path.relative(root, path.resolve(root, spec.file || suite.file || ""));
       const title = [...t, spec.title].filter(Boolean).join(" › ");
       const id = `${file}::${title}`;
-      const st = stats.get(id) || { id, file, title, runs: 0, passed: 0, failed: 0, errors: [] };
+      const st: TestStat = stats.get(id) || { id, file, title, runs: 0, passed: 0, failed: 0, errors: [], outcomes: [], totalMs: 0 };
       for (const test of spec.tests || []) {
         for (const r of test.results || []) {
           if (r.status === "skipped") continue;
           st.runs++;
+          st.totalMs = (st.totalMs || 0) + (r.duration || 0);
+          (st.outcomes ||= []).push(r.status === "passed" ? "p" : "f");
           if (r.status === "passed") st.passed++;
           else {
             st.failed++;

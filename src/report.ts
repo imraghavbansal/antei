@@ -1,16 +1,27 @@
-/** Self-contained flake-proof.html: no CDN, opens anywhere, safe to attach to a PR. */
-import { FileReport, Finding, RULES } from "./scan";
-import { Bucket, VerifyRun, totals } from "./verify";
+/**
+ * flake-proof.html: one self-contained file (no CDN, no external fonts), safe to
+ * attach to a PR or send to a client. Light and dark mode, prints cleanly.
+ */
+import { FileReport, Finding, RULES, Rule } from "./scan";
+import { suggestionFor } from "./fix";
+import { Bucket, TestStat, VerifyRun, totals } from "./verify";
 
-const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+const esc = (s: string) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 
-const BUCKET_LABEL: Record<Bucket, string> = {
-  timing: "Timing (a wait ran out)", api_race: "API race (data late or out of order)", shared_state: "Shared state between tests",
-  external_network: "External network (429/5xx/timeouts)", visual_env: "Visual / environment (animation, overlay, viewport)",
-  locator: "Ambiguous locator", unknown: "Unclassified",
+const BUCKET: Record<Bucket, { label: string; fix: string }> = {
+  timing: { label: "Timing", fix: "A wait ran out. Replace fixed sleeps with web-first assertions: <code>await expect(locator).toBeVisible()</code>." },
+  api_race: { label: "API race", fix: "The test read a value before the data arrived. Use a retrying assertion (<code>toHaveText</code>, <code>toHaveCount</code>) or wait for the response." },
+  shared_state: { label: "Shared state", fix: "Another test left data behind. Give each test its own data (unique names, a fresh user) or reset it in <code>beforeEach</code>." },
+  external_network: { label: "External network", fix: "A third-party call failed or was slow (429/5xx). Mock or replay it with <code>page.route</code> or a HAR file." },
+  visual_env: { label: "Visual / environment", fix: "The element was covered, moving or off-screen. Wait for overlays and animations to settle, or set <code>reducedMotion: 'reduce'</code>." },
+  locator: { label: "Ambiguous locator", fix: "The locator matched several elements. Make it unique: <code>getByRole(..., { name })</code> or <code>getByTestId</code>." },
+  unknown: { label: "Unclassified", fix: "No known pattern in the error. Open the trace for one failing run." },
 };
 
-function badge(run: VerifyRun | null) {
+const SEV_ORDER = { high: 0, medium: 1, low: 2 } as const;
+
+function badgeLine(run: VerifyRun | null) {
   if (!run) return "";
   const t = totals(run);
   return `${t.passed}/${t.runs} passed`;
@@ -22,73 +33,156 @@ export function prBadgeMarkdown(before: VerifyRun | null, after: VerifyRun | nul
   const t = totals(a);
   const color = t.failed === 0 ? "brightgreen" : t.flaky ? "orange" : "red";
   const text = encodeURIComponent(`${t.passed}/${t.runs} pass, retries 0`).replace(/-/g, "--");
-  const line = before && after ? `Flake check: **${badge(before)} → ${badge(after)}** (repeat ${after.repeat}×, retries 0, measured with antei)` :
-    `Flake check: **${badge(a)}** (repeat ${a.repeat}×, retries 0, measured with antei)`;
+  const mode = [a.stress ? `stress 0-${a.stress.maxDelayMs} ms` : "", a.shadow ? "shadow mode" : ""].filter(Boolean).join(", ");
+  const line = before && after
+    ? `Flake check: **${badgeLine(before)} → ${badgeLine(after)}** (repeat ${after.repeat}×, retries 0${mode ? ", " + mode : ""}, measured with antei)`
+    : `Flake check: **${badgeLine(a)}** (repeat ${a.repeat}×, retries 0${mode ? ", " + mode : ""}, measured with antei)`;
   return `![flake-proof](https://img.shields.io/badge/flake--proof-${text}-${color})\n\n${line}`;
 }
 
-function runTable(run: VerifyRun) {
-  const rows = run.tests.map((t) => {
-    const cls = t.failed === 0 ? "ok" : t.passed === 0 ? "bad" : "warn";
-    const err = t.errors[0] ? `<div class="err">${esc(t.errors[0].message.slice(0, 180))}</div>` : "";
-    return `<tr><td>${esc(t.file)}</td><td>${esc(t.title)}${err}</td><td class="${cls}">${t.passed}/${t.runs}</td></tr>`;
-  }).join("");
-  return `<table><tr><th>File</th><th>Test</th><th>Passed</th></tr>${rows}</table>`;
+function strip(t: TestStat): string {
+  const o = t.outcomes && t.outcomes.length ? t.outcomes : [...Array(t.passed).fill("p"), ...Array(t.failed).fill("f")];
+  return `<div class="strip" aria-label="${t.passed} of ${t.runs} runs passed">${o.map((x, i) => `<span class="sq ${x === "p" ? "ok" : "bad"}" title="run ${i + 1}: ${x === "p" ? "passed" : "failed"}"></span>`).join("")}</div>`;
 }
 
-function buckets(run: VerifyRun) {
+function verdict(before: VerifyRun | null, after: VerifyRun | null) {
+  const a = after || before!;
+  const ta = totals(a);
+  if (before && after) {
+    const tb = totals(before);
+    if (ta.failed === 0 && tb.failed > 0) return { cls: "good", title: "Fixed and proven", text: `Pass rate went from ${pct(tb.passed, tb.runs)}% to ${pct(ta.passed, ta.runs)}% over ${a.repeat} runs per test with retries off${a.stress ? `, even with every API call slowed by up to ${a.stress.maxDelayMs} ms` : ""}.` };
+    if (ta.failed < tb.failed) return { cls: "warn", title: "Better, not fixed yet", text: `Failures dropped from ${tb.failed} to ${ta.failed}. Some runs still fail.` };
+    if (ta.failed === 0) return { cls: "good", title: "Stable", text: `Every run passed before and after.` };
+    return { cls: "bad", title: "Not fixed", text: `${ta.failed} of ${ta.runs} runs still fail.` };
+  }
+  if (ta.failed === 0) return { cls: "good", title: "Stable", text: `All ${ta.runs} runs passed with retries off.` };
+  if (ta.flaky) return { cls: "warn", title: "Flaky", text: `${ta.flaky} test(s) pass only some of the time. With retries on, CI would hide this.` };
+  return { cls: "bad", title: "Failing", text: `${ta.broken} test(s) failed every run.` };
+}
+
+function stat(label: string, value: string, sub: string, cls = "") {
+  return `<div class="stat"><div class="label">${label}</div><div class="value ${cls}">${value}</div><div class="sub">${sub}</div></div>`;
+}
+
+function runsSection(title: string, run: VerifyRun) {
+  const rows = run.tests.map((t) => {
+    const cls = t.failed === 0 ? "ok" : t.passed === 0 ? "bad" : "warn";
+    const avg = t.totalMs && t.runs ? `${(t.totalMs / t.runs / 1000).toFixed(1)}s` : "";
+    const err = t.errors[0] ? `<div class="err">${esc(t.errors[0].message.slice(0, 220))}</div>` : "";
+    return `<tr><td><div class="tname">${esc(t.title)}</div><div class="fname">${esc(t.file)}</div>${err}</td><td>${strip(t)}</td><td class="num ${cls}">${t.passed}/${t.runs}</td><td class="num muted">${avg}</td></tr>`;
+  }).join("");
+  return `<section><h2>${title}</h2><table><thead><tr><th>Test</th><th>Every run</th><th class="num">Passed</th><th class="num">Avg</th></tr></thead><tbody>${rows}</tbody></table></section>`;
+}
+
+function causes(run: VerifyRun) {
   const count = new Map<Bucket, { n: number; evidence: string }>();
   for (const t of run.tests) for (const e of t.errors) {
     const c = count.get(e.bucket) || { n: 0, evidence: e.evidence };
     c.n++; count.set(e.bucket, c);
   }
-  if (!count.size) return "<p>No failures to classify.</p>";
-  return "<ul>" + [...count.entries()].sort((a, b) => b[1].n - a[1].n)
-    .map(([b, c]) => `<li><b>${esc(BUCKET_LABEL[b])}</b>: ${c.n} failure(s). <span class="muted">${esc(c.evidence)}</span></li>`).join("") + "</ul>";
+  if (!count.size) return "";
+  const total = [...count.values()].reduce((s, c) => s + c.n, 0);
+  const rows = [...count.entries()].sort((a, b) => b[1].n - a[1].n).map(([b, c]) => `
+    <div class="cause"><div class="cause-head"><b>${BUCKET[b].label}</b><span class="muted">${c.n} failure(s)</span></div>
+    <div class="bar"><span style="width:${Math.max(4, pct(c.n, total))}%"></span></div>
+    <div class="fix">${BUCKET[b].fix}</div><div class="evidence">Evidence: ${esc(c.evidence)}</div></div>`).join("");
+  return `<section><h2>Why it failed</h2>${rows}</section>`;
 }
 
-function shadowHtml(run: VerifyRun | null): string {
+function scanSection(scan: { files: FileReport[]; config: Finding[] }) {
+  const all = [...scan.files.flatMap((f) => f.findings), ...scan.config].filter((f) => !f.intentional)
+    .sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity]);
+  if (!all.length) return `<section><h2>Static scan</h2><p class="muted">No flake-prone patterns found.</p></section>`;
+  const byRule = new Map<Rule, Finding[]>();
+  for (const f of all) byRule.set(f.rule, [...(byRule.get(f.rule) || []), f]);
+  const groups = [...byRule.entries()].map(([rule, fs]) => {
+    const items = fs.slice(0, 8).map((f) => {
+      const s = suggestionFor(f);
+      const [head, ...rest] = (s || "").split("\n");
+      const example = rest.map((l) => l.trim()).filter(Boolean).join("\n");
+      return `<li><div class="where">${esc(f.file)}:${f.line}</div><pre class="code">${esc(f.snippet)}</pre>${s ? `<div class="suggest">${esc(head.replace(/, e\.g\.$/, ""))}${example ? ", for example:" : ""}</div>${example ? `<pre class="code eg">${esc(example)}</pre>` : ""}` : ""}</li>`;
+    }).join("");
+    const more = fs.length > 8 ? `<div class="muted">+ ${fs.length - 8} more</div>` : "";
+    return `<details ${fs[0].severity === "high" ? "open" : ""}><summary><span class="pill ${fs[0].severity}">${fs[0].severity}</span> <b>${esc(RULES[rule].title)}</b> <span class="muted">× ${fs.length}</span></summary>
+      <p class="why">${esc(RULES[rule].why)}</p><ul class="findings">${items}</ul>${more}</details>`;
+  }).join("");
+  return `<section><h2>Static scan <span class="muted small">${all.length} issue(s), no browser launched</span></h2>${groups}</section>`;
+}
+
+function shadowSection(run: VerifyRun | null) {
   if (!run || !run.shadow) return "";
   const rows = Object.entries(run.shadow.byEndpoint).sort((a, b) => b[1] - a[1])
-    .map(([ep, n]) => `<tr><td><code>${esc(ep)}</code></td><td>${n}</td></tr>`).join("");
-  return `<h2>Shadow mode: risky actions faked</h2>
-<p><b>${run.shadow.faked}</b> risky request(s) in ${run.shadow.testsWithFakes} run(s) got a realistic fake success instead of reaching your server, so the tests ran their real flow against real staging and nothing real happened.</p>
-${rows ? `<table><tr><th>Endpoint</th><th>Times faked</th></tr>${rows}</table>` : ""}`;
+    .map(([ep, n]) => `<tr><td><code>${esc(ep)}</code></td><td class="num">${n}</td></tr>`).join("");
+  return `<section><h2>Shadow mode</h2><p><b>${run.shadow.faked}</b> risky request(s) in ${run.shadow.testsWithFakes} run(s) got a realistic fake success instead of reaching your server. The tests ran their real flow against real staging and nothing real happened.</p>
+  ${rows ? `<table><thead><tr><th>Endpoint</th><th class="num">Times faked</th></tr></thead><tbody>${rows}</tbody></table>` : ""}</section>`;
 }
 
 export function renderReport(opts: { project: string; scan?: { files: FileReport[]; config: Finding[] }; before: VerifyRun | null; after: VerifyRun | null }): string {
   const { before, after, scan } = opts;
-  const card = (title: string, run: VerifyRun | null) => {
-    if (!run) return "";
-    const t = totals(run);
-    const cls = t.failed === 0 ? "ok" : "bad";
-    return `<div class="card"><div class="label">${title}</div><div class="big ${cls}">${t.passed}/${t.runs}</div>
-<div class="muted">runs passed · ${t.flaky} flaky test(s) · ${t.broken} always failing · repeat ${run.repeat}× · retries 0${run.stress ? ` · stress 0-${run.stress.maxDelayMs} ms` : ""}${run.shadow ? " · shadow mode" : ""}</div></div>`;
-  };
-  let scanHtml = "";
-  if (scan) {
-    const all = [...scan.files.flatMap((f) => f.findings), ...scan.config].filter((f) => !f.intentional);
-    const byRule = new Map<string, number>();
-    for (const f of all) byRule.set(f.rule, (byRule.get(f.rule) || 0) + 1);
-    const list = [...byRule.entries()].map(([r, n]) => `<li><b>${n}</b> × ${esc(RULES[r as keyof typeof RULES].title)}</li>`).join("");
-    const top = all.slice(0, 15).map((f) => `<tr><td>${esc(f.file)}:${f.line}</td><td>${esc(RULES[f.rule].title)}</td><td><code>${esc(f.snippet)}</code></td></tr>`).join("");
-    scanHtml = `<h2>Static scan</h2><ul>${list || "<li>Nothing found.</li>"}</ul>${top ? `<table><tr><th>Where</th><th>Issue</th><th>Code</th></tr>${top}</table>` : ""}`;
-  }
+  const main = after || before;
+  const v = main ? verdict(before, after) : null;
   const md = prBadgeMarkdown(before, after);
-  return `<!doctype html><html><head><meta charset="utf-8"><title>flake proof · ${esc(opts.project)}</title>
-<style>body{font-family:system-ui,sans-serif;max-width:980px;margin:32px auto;padding:0 16px;color:#111}h1{margin:0}.sub{color:#666;margin:4px 0 20px}
-.cards{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.card{border:1px solid #ddd;border-radius:12px;padding:16px 20px;min-width:240px}
-.label{font-size:13px;color:#555;text-transform:uppercase;letter-spacing:.04em}.big{font-size:40px;font-weight:700}.arrow{font-size:32px;color:#999}
-.ok{color:#0a7a32}.bad{color:#b00020}.warn{color:#a66b00}.muted{color:#666;font-size:13px}table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0 20px}
-td,th{border-bottom:1px solid #eee;padding:6px 8px;text-align:left;vertical-align:top}.err{color:#888;font-size:12px;margin-top:2px}
-pre{background:#f5f5f5;padding:12px;border-radius:8px;white-space:pre-wrap}code{background:#f3f3f3;padding:1px 4px;border-radius:4px}</style></head><body>
-<h1>Flake proof</h1><p class="sub">${esc(opts.project)} · generated ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC by antei</p>
-<div class="cards">${card("Before", before)}${before && after ? '<div class="arrow">→</div>' : ""}${card(before ? "After" : "Result", after)}</div>
-${after || before ? `<h2>Why it failed</h2>${buckets(before || after!)}` : ""}
-${before ? `<h2>Before: every test</h2>${runTable(before)}` : ""}${after ? `<h2>${before ? "After" : "Result"}: every test</h2>${runTable(after)}` : ""}
-${shadowHtml(after || before)}
-${scanHtml}
-${md ? `<h2>Paste into your PR</h2><pre>${esc(md)}</pre>` : ""}
-<p class="muted">Each test ran ${(after || before)?.repeat ?? "-"} times with retries off, one worker, so a flaky test can't pass on a retry.</p>
-</body></html>`;
+  const stats: string[] = [];
+  const cond = (r: VerifyRun) => [r.stress ? `API calls slowed 0-${r.stress.maxDelayMs} ms` : "normal run", r.shadow ? "shadow mode" : ""].filter(Boolean).join(", ");
+  if (before) { const t = totals(before); stats.push(stat(after ? "Before" : "Pass rate", `${t.passed}/${t.runs}`, `${pct(t.passed, t.runs)}% passed · ${cond(before)}`, t.failed ? "bad" : "ok")); }
+  if (after) { const t = totals(after); stats.push(stat("After", `${t.passed}/${t.runs}`, `${pct(t.passed, t.runs)}% passed · ${cond(after)}`, t.failed ? "bad" : "ok")); }
+  if (main) {
+    const t = totals(main);
+    const fb = before && after ? totals(before).flaky : null;
+    stats.push(stat("Flaky tests", fb !== null ? `${fb} → ${t.flaky}` : String(t.flaky), `${t.broken} always failing · ${t.tests} test(s)`, t.flaky ? "warn" : fb ? "ok" : ""));
+    stats.push(stat("Each test ran", `${main.repeat}×`, "retries off, one worker, so a flaky test can't pass on a retry"));
+  }
+  const when = new Date().toISOString().slice(0, 16).replace("T", " ");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flake proof · ${esc(opts.project)}</title>
+<style>
+:root{--bg:#fafaf9;--card:#fff;--fg:#18181b;--muted:#71717a;--line:#e4e4e7;--ok:#15803d;--okbg:#dcfce7;--bad:#b91c1c;--badbg:#fee2e2;--warn:#b45309;--warnbg:#fef3c7;--code:#f4f4f5;--accent:#4f46e5}
+@media (prefers-color-scheme:dark){:root{--bg:#0c0c0e;--card:#16161a;--fg:#f4f4f5;--muted:#a1a1aa;--line:#27272a;--ok:#4ade80;--okbg:#052e16;--bad:#f87171;--badbg:#450a0a;--warn:#fbbf24;--warnbg:#451a03;--code:#1f1f24;--accent:#818cf8}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:40px 24px 64px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+h1{font-size:28px;margin:0;letter-spacing:-.02em}.meta{color:var(--muted);font-size:13px}.brand{font-weight:700;color:var(--accent)}
+h2{font-size:18px;margin:0 0 14px;letter-spacing:-.01em}.small{font-size:13px;font-weight:400}
+section,.verdict{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:16px}
+.verdict{display:flex;gap:16px;align-items:center}.verdict .dot{width:14px;height:14px;border-radius:50%;flex:none}
+.verdict.good{border-color:var(--ok);background:var(--okbg)}.verdict.good .dot{background:var(--ok)}
+.verdict.warn{border-color:var(--warn);background:var(--warnbg)}.verdict.warn .dot{background:var(--warn)}
+.verdict.bad{border-color:var(--bad);background:var(--badbg)}.verdict.bad .dot{background:var(--bad)}
+.verdict b{font-size:18px;display:block}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.value{font-size:34px;font-weight:750;letter-spacing:-.02em;margin:2px 0}.sub{font-size:13px;color:var(--muted)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.muted{color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:14px}th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:left;font-weight:600}
+td,th{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border-bottom:0}.num{text-align:right;white-space:nowrap}
+.tname{font-weight:600}.fname{font-size:12px;color:var(--muted)}.err{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);margin-top:4px}
+.strip{display:flex;gap:3px;flex-wrap:wrap;max-width:320px}.sq{width:14px;height:14px;border-radius:3px}.sq.ok{background:var(--ok)}.sq.bad{background:var(--bad)}
+.cause{padding:12px 0;border-bottom:1px solid var(--line)}.cause:last-child{border-bottom:0}.cause-head{display:flex;justify-content:space-between}
+.bar{height:8px;background:var(--code);border-radius:6px;margin:8px 0;overflow:hidden}.bar span{display:block;height:100%;background:var(--bad);border-radius:6px}
+.fix{font-size:14px}.evidence{font-size:12px;color:var(--muted);margin-top:4px}
+details{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0}summary{cursor:pointer}
+.pill{font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:2px 8px;border-radius:999px;font-weight:700}
+.pill.high{background:var(--badbg);color:var(--bad)}.pill.medium{background:var(--warnbg);color:var(--warn)}.pill.low{background:var(--code);color:var(--muted)}
+.why{color:var(--muted);font-size:14px}.findings{list-style:none;padding:0;margin:0}.findings li{padding:8px 0;border-top:1px dashed var(--line)}
+.where{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
+pre.code,code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--code);border-radius:6px}
+pre.code{padding:8px 10px;margin:4px 0;font-size:13px;white-space:pre-wrap;word-break:break-word}code{padding:1px 5px;font-size:.92em}
+.suggest{font-size:13px;margin-top:6px}pre.code.eg{border-left:3px solid var(--accent)}.suggest::before{content:"→ ";color:var(--accent);font-weight:700}
+.md{position:relative}.md pre{background:var(--code);padding:14px;border-radius:10px;white-space:pre-wrap;font:13px ui-monospace,Menlo,Consolas,monospace;margin:0}
+button{position:absolute;top:10px;right:10px;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+footer{margin-top:24px;color:var(--muted);font-size:13px}
+@media print{body{background:#fff}section,.verdict,.stat{break-inside:avoid}button{display:none}details{display:block}details>*{display:block}}
+</style></head><body><div class="wrap">
+<header><div><h1>Flake proof · ${esc(opts.project)}</h1><div class="meta">${when} UTC · <span class="brand">antei</span></div></div></header>
+${v ? `<div class="verdict ${v.cls}"><span class="dot"></span><div><b>${v.title}</b>${esc(v.text)}</div></div>` : ""}
+${stats.length ? `<div class="stats">${stats.join("")}</div>` : ""}
+${main ? causes(before || main) : ""}
+${before ? runsSection(after ? "Before: every run" : "Every run", before) : ""}
+${after ? runsSection("After: every run", after) : ""}
+${shadowSection(main)}
+${scan ? scanSection(scan) : ""}
+${md ? `<section><h2>Paste into your PR</h2><div class="md"><button onclick="navigator.clipboard.writeText(document.getElementById('md').innerText).then(()=>{this.textContent='Copied'})">Copy</button><pre id="md">${esc(md)}</pre></div></section>` : ""}
+<footer>Each test ran ${main?.repeat ?? "-"} times with retries off and one worker, so a flaky test can't pass on a retry.${main ? ` Command: <code>${esc(main.command)}</code>` : ""}</footer>
+</div></body></html>`;
 }
