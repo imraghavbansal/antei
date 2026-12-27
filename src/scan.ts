@@ -6,7 +6,7 @@
 import * as fs from "fs";
 import * as ts from "typescript";
 
-export type Rule = "hard-sleep" | "brittle-locator" | "missing-await" | "networkidle" | "retries-mask" | "force-click";
+export type Rule = "hard-sleep" | "brittle-locator" | "missing-await" | "networkidle" | "retries-mask" | "force-click" | "non-retrying-assert";
 
 export type Finding = {
   rule: Rule;
@@ -29,6 +29,11 @@ export const RULES: Record<Rule, { severity: Finding["severity"]; title: string;
     severity: "high",
     title: "Hard-coded sleep",
     why: "waitForTimeout waits a fixed time: too short on a slow CI runner (flaky), too long everywhere else (slow). Wait for the thing you need instead.",
+  },
+  "non-retrying-assert": {
+    severity: "high",
+    title: "Assertion reads the page once",
+    why: "expect(await locator.count()) or expect(await locator.isVisible()) checks a value at one instant and never retries, so it fails whenever the page is a moment slow. Web-first assertions like await expect(locator).toHaveCount(0) keep checking until the timeout.",
   },
   "missing-await": {
     severity: "high",
@@ -57,10 +62,25 @@ export const RULES: Record<Rule, { severity: Finding["severity"]; title: string;
   },
 };
 
+/** reading these once and asserting on the value doesn't retry; each has a web-first equivalent */
+const ONE_SHOT: Record<string, string> = {
+  count: "toHaveCount(n)", textContent: "toHaveText(...) / toContainText(...)", innerText: "toHaveText(...)", allTextContents: "toHaveText([...])",
+  isVisible: "toBeVisible() / toBeHidden()", isHidden: "toBeHidden()", isChecked: "toBeChecked()", isEnabled: "toBeEnabled()",
+  isDisabled: "toBeDisabled()", isEditable: "toBeEditable()", getAttribute: "toHaveAttribute(name, value)", inputValue: "toHaveValue(...)",
+  url: "toHaveURL(...)", title: "toHaveTitle(...)", innerHTML: "toContainText(...)",
+};
 const ACTIONS = new Set([
   "click", "dblclick", "fill", "type", "press", "check", "uncheck", "selectOption", "hover", "tap", "focus",
   "goto", "reload", "goBack", "goForward", "setInputFiles", "dragTo", "waitForSelector", "waitForURL",
-  "waitForLoadState", "waitForResponse", "waitForRequest", "screenshot", "pressSequentially", "clear",
+  "waitForLoadState", "waitForResponse", "waitForRequest", "screenshot", "pressSequentially", "clear", "waitFor",
+  "scrollIntoViewIfNeeded", "blur", "dispatchEvent", "selectText",
+]);
+/** web-first assertions are async: without await they never wait and their failure is lost */
+const ASYNC_MATCHERS = new Set([
+  "toBeVisible", "toBeHidden", "toBeEnabled", "toBeDisabled", "toBeChecked", "toBeEditable", "toBeEmpty", "toBeFocused",
+  "toBeAttached", "toBeInViewport", "toHaveText", "toContainText", "toHaveValue", "toHaveValues", "toHaveAttribute",
+  "toHaveClass", "toHaveCount", "toHaveCSS", "toHaveId", "toHaveURL", "toHaveTitle", "toHaveScreenshot", "toPass",
+  "toHaveAccessibleName", "toHaveAccessibleDescription", "toHaveRole", "toHaveJSProperty",
 ]);
 const LOCATOR_FNS = new Set(["locator", "$", "$$", "$eval", "$$eval", "waitForSelector", "click", "fill", "hover", "check"]);
 const NEGATIVE = [".toBeHidden(", ".not.", ".toBeLessThan", ".toHaveCount(0)", ".toHaveLength(0)", ".toBeFalsy(", ".toBeNull(", ".toBeDisabled("];
@@ -149,8 +169,11 @@ export function scanSource(code: string, file = "spec.ts"): Finding[] {
 
       if (method === "waitForTimeout") {
         const stmt = statementOf(node);
-        const after = stmt ? codeAfter(stmt, sf) : "";
-        const intentional = NEGATIVE.some((p) => after.includes(p));
+        // intentional only when the VERY NEXT statement is a "should NOT happen" assertion,
+        // e.g. waitForTimeout(500); expect(spy).not.toHaveBeenCalled(). An action in between means
+        // the sleep is just waiting for the page.
+        const after = stmt ? codeAfter(stmt, sf, 1) : "";
+        const intentional = /\bexpect\b/.test(after) && NEGATIVE.some((p) => after.includes(p));
         const ms = arg0 && ts.isNumericLiteral(arg0) ? Number(arg0.text) : null;
         add("hard-sleep", node, intentional
           ? `waitForTimeout(${ms ?? "?"}) guards a "should NOT happen" check; left alone`
@@ -174,6 +197,24 @@ export function scanSource(code: string, file = "spec.ts"): Finding[] {
 
       if (node.arguments.some((a) => ts.isObjectLiteralExpression(a) && /\bforce\s*:\s*true\b/.test(a.getText(sf)))) {
         add("force-click", node, `${method}({ force: true }) skips actionability checks`);
+      }
+
+      // expect(await locator.count()).toBe(0): the value is read once, then compared
+      if (ts.isIdentifier(node.expression) === false && ts.isCallExpression(node.expression.expression)) {
+        const ex = node.expression.expression;
+        const callee = ex.expression.getText(sf);
+        const a0 = ex.arguments[0];
+        if ((callee === "expect" || callee === "expect.soft") && a0 && ts.isAwaitExpression(a0) && ts.isCallExpression(a0.expression) && ts.isPropertyAccessExpression(a0.expression.expression)) {
+          const read = a0.expression.expression.name.text;
+          const on = a0.expression.expression.expression.getText(sf);
+          if (ONE_SHOT[read] && (read === "url" || read === "title" ? /page/i.test(on) : !/^(JSON|Object|Math|Array|response|res|data|json|body)\b/.test(on))) {
+            add("non-retrying-assert", node, `expect(await ${on.split("\n")[0].slice(0, 50)}.${read}()).${method}(...) checks once; use await expect(${read === "url" || read === "title" ? "page" : "locator"}).${ONE_SHOT[read]}`);
+          }
+        }
+      }
+
+      if (ASYNC_MATCHERS.has(method) && /^expect(\.soft|\.poll)?\s*\(/.test(receiver.trim()) && !isAwaitedOrReturned(node) && insideAsync(node)) {
+        add("missing-await", node, `expect(...).${method}() is not awaited, so it never waits and a failure can be lost`, { fixable: true });
       }
 
       if (ACTIONS.has(method) && looksLikePlaywrightReceiver(receiver) && !isAwaitedOrReturned(node) && insideAsync(node)) {

@@ -22,6 +22,10 @@ export function suggestionFor(f: Finding): string | null {
         "replace with a wait for what you need, e.g.\n" +
         "    await expect(page.getByRole('button', { name: 'Save' })).toBeVisible();\n" +
         "    await page.waitForResponse((r) => r.url().includes('/api/save') && r.ok());";
+    case "non-retrying-assert":
+      return "use a web-first assertion that keeps checking, e.g.\n" +
+        "    await expect(page.getByText('Team')).toHaveCount(0);   // instead of expect(await ....count()).toEqual(0)\n" +
+        "    await expect(page.getByRole('dialog')).toBeVisible();  // instead of expect(await ....isVisible()).toBe(true)";
     case "brittle-locator":
       return "use a user-facing locator, e.g. page.getByRole('button', { name: '...' }), page.getByLabel('...'), or page.getByTestId('...')";
     case "networkidle":

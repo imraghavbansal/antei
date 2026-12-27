@@ -78,3 +78,26 @@ test("locator.fill(text) and comma lists are not brittle locators", () => {
   const f = scanSource(`test('a', async ({ page }) => {\n  await page.getByLabel('Reason').fill('Sent too many documents, checked by support');\n  await page.locator('main h1, main h2, main p').first().click();\n  await page.locator('[data-testid=x] button:has-text("Connect Apple Calendar now")').click();\n});`);
   assert.equal(f.filter((x) => x.rule === "brittle-locator").length, 0);
 });
+
+test("flags un-awaited web-first assertions and locator.waitFor, not sync expects", () => {
+  const { scanSource } = require("../dist/scan");
+  const code = `test("x", async ({ page }) => {
+  page.getByTestId("list").waitFor();
+  expect(page.getByRole("button")).toBeVisible();
+  await expect(page.locator("a")).toHaveText("b");
+  expect(1).toBe(1);
+});`;
+  const f = scanSource(code).filter((x) => x.rule === "missing-await").map((x) => x.line);
+  assert.deepStrictEqual(f, [2, 3]);
+});
+
+test("flags assertions that read the page once, not web-first ones or plain values", () => {
+  const { scanSource } = require("../dist/scan");
+  const code = `test("x", async ({ page }) => {
+  expect(await page.locator(".team").count()).toEqual(0);
+  expect(await page.getByRole("dialog").isVisible()).toBe(true);
+  await expect(page.locator("a")).toHaveCount(0);
+  expect(await helper()).toBe(1);
+});`;
+  assert.deepStrictEqual(scanSource(code).filter((x) => x.rule === "non-retrying-assert").map((x) => x.line), [2, 3]);
+});

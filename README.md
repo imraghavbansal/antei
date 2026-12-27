@@ -18,6 +18,15 @@ A flaky test passes on retry, so CI stays green while the bug ships. antei finds
 
 The scan found all three causes in milliseconds without launching a browser: the sleep, the `nth-child` locator, and `retries: 2`.
 
+## Benchmark on real flaky tests
+
+We took **349 commits where maintainers of 11 open-source projects fixed flaky Playwright tests** (Gutenberg, WooCommerce, Cal.diy, Documenso, n8n, Element and others) and ran antei on each test as it was *before* the fix. Full method, every miss and a rerun script: [docs/benchmark.md](docs/benchmark.md).
+
+- When the fix was in the test code (sleeps, `networkidle`, `force`, missing `await`, read-once assertions), antei flagged the line the maintainers changed in **47 of 51** cases. For missing `await`, `antei fix` wrote **the same line the maintainers wrote, 6 of 6**.
+- Across all 775 changes it flagged **14%**, because most real fixes change test logic or data, which no scanner can judge. That's what `race`, `replay` and `verify` are for.
+- In 14 hand-checked cases: **6 found, 6 missed, 2 over-counted by the script.**
+- Scan speed on those 335,833 lines: **2.2 ms per file**.
+
 ## Shadow mode: burn in checkout tests without placing real orders
 
 You can't run a checkout test 10 times against staging if every run creates a real order, charges a test card or emails a customer. So those tests are the ones nobody burns in.
