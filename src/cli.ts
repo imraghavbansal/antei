@@ -7,6 +7,7 @@ import { fixSource, unifiedDiff } from "./fix";
 import * as Q from "./quarantine";
 import { renderReport } from "./report";
 import { RULES, scanFiles } from "./scan";
+import { buildFirstLook } from "./firstlook";
 import { loadRun, runVerify, saveRun, totals } from "./verify";
 import { hunt, type HuntReport } from "./race/hunt";
 import { writeRepro } from "./race/repro";
@@ -23,6 +24,9 @@ import { checkProof, makeProof, proofMarkdown, sha256, type Proof } from "./proo
 const HELP = `antei: find, fix and prove flaky Playwright tests
 
   antei init [dir]                   detect your Playwright setup, scan, print a scorecard
+  antei audit [dir] [--name X] [--out file.md] [--no-offer]
+                                     one-page Markdown first look for a team: top 5 fixes, counts,
+                                     how sure antei is and what it can't see (code only, no tests run)
   antei scan [dir] [--json] [--experimental]
                                      sub-second static scan, no browser; --experimental adds rules that
                                      haven't passed evaluation yet (hand-rolled Promise sleeps)
@@ -78,7 +82,7 @@ const opt = (name: string, def?: string) => {
 const positional = (() => {
   const out: string[] = [];
   for (let i = 1; i < argv.length; i++) {
-    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project", "base", "fail-on", "reason", "owner", "days", "budget", "workers", "seed", "tries", "model"].includes(argv[i].slice(2))) i++; continue; }
+    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project", "base", "fail-on", "reason", "owner", "days", "budget", "workers", "seed", "tries", "model", "name"].includes(argv[i].slice(2))) i++; continue; }
     if (argv[i] === "-g") { i++; continue; }
     out.push(argv[i]);
   }
@@ -429,6 +433,17 @@ function doInit(dir: string) {
   console.log(`  antei fix ${dir}    see the fixes`);
 }
 
+function doAudit(dir: string) {
+  if (!fs.existsSync(dir)) { console.error(`antei: not found: ${dir}`); process.exit(2); }
+  const version = (() => { try { return require("../package.json").version; } catch { return undefined; } })();
+  const r = buildFirstLook(dir, { name: opt("name"), offer: !flag("no-offer"), version });
+  const out = opt("out", "antei-first-look.md")!;
+  fs.writeFileSync(out, r.markdown + "\n");
+  console.log(`${r.specs} spec file(s), ${r.findings} finding(s), ${r.ms} ms`);
+  if (r.top[0]) console.log(`top finding: ${RULES[r.top[0].rule].title} at ${path.relative(process.cwd(), r.top[0].file)}:${r.top[0].line}`);
+  console.log(`${c.grn}wrote ${out}${c.r}  ${c.dim}(read it before sending: every item is a pattern, not a proven flake)${c.r}`);
+}
+
 function doQuarantine() {
   const sub = positional[0];
   const config = findConfig(process.cwd());
@@ -495,6 +510,7 @@ switch (cmd) {
   case "race": doRace().catch((e) => { console.error(e.message || e); process.exit(1); }); break;
   case "report": doReport(); break;
   case "init": doInit(positional[0] || "."); break;
+  case "audit": doAudit(positional[0] || "."); break;
   case undefined: case "-h": case "--help": case "help": console.log(HELP); break;
   default: console.error(`antei: unknown command "${cmd}"\n\n${HELP}`); process.exit(2);
 }

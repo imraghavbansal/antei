@@ -10,3 +10,4 @@ export { DEFAULT_FIREWALL_CONFIG } from "./guard/types";
 export type { FirewallConfig, DecisionEvent, ShadowAction } from "./guard/types";
 export { runCi, ciMarkdown, addedLines, failsAt } from "./ci";
 export * as quarantine from "./quarantine";
+export { buildFirstLook } from "./firstlook";

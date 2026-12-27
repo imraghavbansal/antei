@@ -15,6 +15,8 @@ npx antei init        # what's likely flaky, the riskiest files and the next com
 
 Measured on Cal.com's open-source repo (64 spec files): install 0.7 s, `init` 0.6 s, no browser, nothing uploaded.
 
+Want something to read or share instead of terminal output? `npx antei audit` writes a one-page Markdown report (`antei-first-look.md`): the 5 findings to start with and their code, a count per pattern, the riskiest files, how sure antei is, and what a code scan can't see. On Documenso (219 spec files) it takes about a second. Use `--no-offer` to leave out the paragraph about paid help.
+
 **Where antei fits:** tools like Currents, Trunk, Datadog and BuildPulse watch your CI runs over time; antei works from the code and from targeted runs, before there's any history, and doesn't do suite-wide history or dashboards. Side-by-side, with links to their own docs: [docs/competitors.md](docs/competitors.md). Paid help with a fixed scope: [docs/pilot.md](docs/pilot.md).
 
 ## Measured on the demo project
