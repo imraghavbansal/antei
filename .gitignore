@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.antei/
+flake-proof.html
+test-results/
+playwright-report/
+examples/demo/node_modules/
+examples/demo/package-lock.json

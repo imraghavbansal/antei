@@ -1,0 +1,20 @@
+{
+  "name": "antei",
+  "version": "0.1.0",
+  "description": "Find, fix and prove flaky Playwright tests: sub-second static scan, safe auto-fixes, and a before/after burn-in report",
+  "bin": { "antei": "dist/cli.js" },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/scan.test.js test/fix.test.js test/verify.test.js"
+  },
+  "keywords": ["playwright", "flaky-tests", "testing", "ci", "codemod"],
+  "author": "Nancy Singh",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/nancy6547/antei.git" },
+  "dependencies": { "typescript": "^5.6.0" },
+  "devDependencies": { "@types/node": "^22.0.0" },
+  "engines": { "node": ">=18" }
+}

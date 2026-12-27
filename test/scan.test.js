@@ -1,0 +1,80 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { scanSource, scanConfig, brittleReason, riskScore } = require("../dist");
+
+const rules = (code) => scanSource(code).map((f) => f.rule);
+
+test("finds a replaceable waitForTimeout with line number", () => {
+  const f = scanSource(`test('a', async ({ page }) => {\n  await page.click('#go');\n  await page.waitForTimeout(2000);\n});`);
+  const s = f.find((x) => x.rule === "hard-sleep");
+  assert.ok(s);
+  assert.equal(s.line, 3);
+  assert.equal(s.intentional, false);
+});
+
+test("leaves a sleep that guards a negative check alone", () => {
+  const f = scanSource(`test('a', async ({ page }) => {\n  await page.waitForTimeout(500);\n  await expect(page.locator('.toast')).toBeHidden();\n});`);
+  assert.equal(f.find((x) => x.rule === "hard-sleep").intentional, true);
+});
+
+test("ignores waitForTimeout in comments and strings", () => {
+  assert.deepEqual(rules(`// page.waitForTimeout(100)\nconst s = "page.waitForTimeout(5)";`), []);
+});
+
+test("flags missing await on actions, not on awaited / returned / Promise.all ones", () => {
+  const code = `test('a', async ({ page }) => {
+  page.click('#a');
+  await page.click('#b');
+  await Promise.all([page.waitForResponse('**/x'), page.click('#c')]);
+  const p = page.goto('/');
+  await page.getByRole('button').click();
+  page.getByRole('link').click();
+});`;
+  const missing = scanSource(code).filter((f) => f.rule === "missing-await").map((f) => f.line);
+  assert.deepEqual(missing, [2, 7]);
+});
+
+test("flags brittle locators and passes good ones", () => {
+  assert.match(brittleReason("//div[@id='x']/span"), /XPath/);
+  assert.match(brittleReason("ul > li:nth-child(3) a"), /nth-child/);
+  assert.match(brittleReason(".css-1a2b3c4 button"), /generated/);
+  assert.match(brittleReason("div > div > section > button"), /long CSS chain/);
+  assert.equal(brittleReason("[data-testid=save]"), null);
+  assert.equal(brittleReason("#login"), null);
+  assert.ok(rules(`await page.locator("//button[2]").click();`).includes("brittle-locator"));
+});
+
+test("flags networkidle and force: true", () => {
+  const r = rules(`await page.waitForLoadState('networkidle');\nawait page.goto('/', { waitUntil: 'networkidle' });\nawait btn.click({ force: true });`);
+  assert.equal(r.filter((x) => x === "networkidle").length, 2);
+  assert.ok(r.includes("force-click"));
+});
+
+test("flags retries > 0 in config, not retries: 0", () => {
+  assert.equal(scanConfig(`export default defineConfig({ retries: process.env.CI ? 2 : 0 })`, "playwright.config.ts").length, 1);
+  assert.equal(scanConfig(`export default defineConfig({ retries: 0 })`, "playwright.config.ts").length, 0);
+});
+
+test("risk score ignores intentional sleeps and caps at 100", () => {
+  const f = scanSource(`test('a', async ({ page }) => {\n  await page.waitForTimeout(500);\n  await expect(page.locator('.t')).toBeHidden();\n});`);
+  assert.equal(riskScore(f), 0);
+  const many = Array.from({ length: 20 }, (_, i) => `  await page.waitForTimeout(${i});`).join("\n");
+  assert.equal(riskScore(scanSource(`test('a', async ({ page }) => {\n${many}\n});`)), 100);
+});
+
+test("scans a 2,000-line spec in well under a second", () => {
+  const body = Array.from({ length: 2000 }, (_, i) => `  await page.click('#b${i}');`).join("\n");
+  const t0 = Date.now();
+  scanSource(`test('a', async ({ page }) => {\n${body}\n});`);
+  assert.ok(Date.now() - t0 < 1000);
+});
+
+test("a promise stored through a ternary is not a missing await", () => {
+  const f = scanSource(`test('a', async ({ page }) => {\n  const r = cond ? page.waitForResponse('**/x') : undefined;\n  await r;\n});`);
+  assert.equal(f.filter((x) => x.rule === "missing-await").length, 0);
+});
+
+test("locator.fill(text) and comma lists are not brittle locators", () => {
+  const f = scanSource(`test('a', async ({ page }) => {\n  await page.getByLabel('Reason').fill('Sent too many documents, checked by support');\n  await page.locator('main h1, main h2, main p').first().click();\n  await page.locator('[data-testid=x] button:has-text("Connect Apple Calendar now")').click();\n});`);
+  assert.equal(f.filter((x) => x.rule === "brittle-locator").length, 0);
+});

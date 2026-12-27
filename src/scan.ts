@@ -1,0 +1,232 @@
+/**
+ * Static scan: finds flake-prone patterns in Playwright specs without launching
+ * a browser. Pure TypeScript AST, so it is fast and has no false hits from
+ * comments or strings.
+ */
+import * as fs from "fs";
+import * as ts from "typescript";
+
+export type Rule = "hard-sleep" | "brittle-locator" | "missing-await" | "networkidle" | "retries-mask" | "force-click";
+
+export type Finding = {
+  rule: Rule;
+  file: string;
+  line: number;
+  column: number;
+  message: string;
+  snippet: string;
+  /** a safe automatic fix exists (applied only by `antei fix --apply`) */
+  fixable: boolean;
+  severity: "high" | "medium" | "low";
+  /** for hard-sleep: a sleep that guards a "should NOT happen" check is left alone */
+  intentional?: boolean;
+  start: number;
+  end: number;
+};
+
+export const RULES: Record<Rule, { severity: Finding["severity"]; title: string; why: string }> = {
+  "hard-sleep": {
+    severity: "high",
+    title: "Hard-coded sleep",
+    why: "waitForTimeout waits a fixed time: too short on a slow CI runner (flaky), too long everywhere else (slow). Wait for the thing you need instead.",
+  },
+  "missing-await": {
+    severity: "high",
+    title: "Action not awaited",
+    why: "A Playwright action without await runs in the background; the next line can run before it finishes, and its error is lost.",
+  },
+  "brittle-locator": {
+    severity: "medium",
+    title: "Brittle locator",
+    why: "nth-child, XPath, long CSS chains and generated class names break when the layout or build changes. Prefer getByRole / getByLabel / getByTestId.",
+  },
+  networkidle: {
+    severity: "medium",
+    title: "networkidle wait",
+    why: "Playwright discourages 'networkidle': analytics, polling and websockets keep the network busy, so it is slow or never settles.",
+  },
+  "force-click": {
+    severity: "low",
+    title: "force: true",
+    why: "force skips Playwright's actionability checks, so the test can click a covered or disabled element a real user couldn't.",
+  },
+  "retries-mask": {
+    severity: "medium",
+    title: "Retries hide flakes",
+    why: "retries > 0 makes a test that fails 1 in 3 runs look green. Keep retries for CI stability if you must, but measure with retries: 0.",
+  },
+};
+
+const ACTIONS = new Set([
+  "click", "dblclick", "fill", "type", "press", "check", "uncheck", "selectOption", "hover", "tap", "focus",
+  "goto", "reload", "goBack", "goForward", "setInputFiles", "dragTo", "waitForSelector", "waitForURL",
+  "waitForLoadState", "waitForResponse", "waitForRequest", "screenshot", "pressSequentially", "clear",
+]);
+const LOCATOR_FNS = new Set(["locator", "$", "$$", "$eval", "$$eval", "waitForSelector", "click", "fill", "hover", "check"]);
+const NEGATIVE = [".toBeHidden(", ".not.", ".toBeLessThan", ".toHaveCount(0)", ".toHaveLength(0)", ".toBeFalsy(", ".toBeNull(", ".toBeDisabled("];
+
+function lineCol(sf: ts.SourceFile, pos: number) {
+  const lc = sf.getLineAndCharacterOfPosition(pos);
+  return { line: lc.line + 1, column: lc.character + 1 };
+}
+
+function statementOf(node: ts.Node): ts.Statement | undefined {
+  let n: ts.Node | undefined = node;
+  while (n && !ts.isExpressionStatement(n) && !ts.isVariableStatement(n) && !ts.isReturnStatement(n)) n = n.parent;
+  return n as ts.Statement | undefined;
+}
+
+function codeAfter(stmt: ts.Statement, sf: ts.SourceFile, count = 3): string {
+  const parent = stmt.parent;
+  if (!ts.isBlock(parent) && !ts.isSourceFile(parent)) return "";
+  const i = parent.statements.indexOf(stmt);
+  return parent.statements.slice(i + 1, i + 1 + count).map((s) => s.getText(sf)).join("\n");
+}
+
+/** Why a selector string is brittle, or null if it looks fine. */
+export function brittleReason(sel: string): string | null {
+  const s = sel.trim();
+  if (/^(xpath=|\/\/|\(\/\/)/.test(s)) return "XPath selector";
+  if (/:nth-(child|of-type)\(/.test(s)) return "nth-child position";
+  if (/>>\s*nth=\d/.test(s)) return "nth= position";
+  if (/\.(css|sc|jsx|emotion|styled)-[a-z0-9]{4,}/i.test(s) || /\.[a-z]+_[a-z0-9]{5,}/i.test(s)) return "generated class name";
+  if (/^(role|text|data-testid|internal:|id=|label=|placeholder=)/.test(s)) return null;
+  // ignore quoted text and (...) arguments like :has-text("Connect Apple"), then judge each comma-separated selector
+  const bare = s.replace(/"[^"]*"|'[^']*'/g, '""').replace(/\([^()]*\)/g, "()");
+  if (!/[.#\[>:]|^[a-z]+(\s|$)/i.test(bare)) return null; // plain words, not CSS
+  const levels = Math.max(...bare.split(",").map((part) => part.trim().split(/\s*>\s*|\s+/).filter(Boolean).length));
+  if (levels >= 4) return `long CSS chain (${levels} levels)`;
+  return null;
+}
+
+function isAwaitedOrReturned(node: ts.Node): boolean {
+  let n: ts.Node = node;
+  // walk up through chained calls/props/parens to the outermost expression
+  while (n.parent && (ts.isPropertyAccessExpression(n.parent) || ts.isCallExpression(n.parent) || ts.isParenthesizedExpression(n.parent))) {
+    if (ts.isCallExpression(n.parent) && n.parent.expression !== n) break; // we are an argument
+    n = n.parent;
+  }
+  let p = n.parent;
+  // a ? b : c, (x as T), x!: keep walking to where the value goes
+  while (p && (ts.isConditionalExpression(p) || ts.isAsExpression(p) || ts.isNonNullExpression(p) || ts.isParenthesizedExpression(p))) p = p.parent;
+  if (!p) return false;
+  if (ts.isAwaitExpression(p) || ts.isReturnStatement(p) || ts.isArrowFunction(p)) return true;
+  if (ts.isVariableDeclaration(p) || ts.isBinaryExpression(p) || ts.isArrayLiteralExpression(p) || ts.isCallExpression(p)) return true; // stored/passed: Promise.all etc.
+  if (ts.isPropertyAccessExpression(p)) return true; // .then(...)
+  return false;
+}
+
+function insideAsync(node: ts.Node): boolean {
+  let n: ts.Node | undefined = node.parent;
+  while (n) {
+    if (ts.isFunctionLike(n)) return !!(ts.getCombinedModifierFlags(n as ts.Declaration) & ts.ModifierFlags.Async);
+    n = n.parent;
+  }
+  return false;
+}
+
+function looksLikePlaywrightReceiver(text: string): boolean {
+  return /\b(page|frame|locator|el|element|button|input|link|row|dialog|popup|newPage|context)\w*\b/i.test(text) ||
+    /\.(locator|getBy\w+|first|last|nth|filter)\(/.test(text);
+}
+
+export function scanSource(code: string, file = "spec.ts"): Finding[] {
+  const sf = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
+  const out: Finding[] = [];
+  const add = (rule: Rule, node: ts.Node, message: string, extra: Partial<Finding> = {}) => {
+    const start = node.getStart(sf);
+    out.push({
+      rule, file, ...lineCol(sf, start), message, snippet: node.getText(sf).split("\n")[0].slice(0, 120),
+      fixable: false, severity: RULES[rule].severity, start, end: node.getEnd(), ...extra,
+    });
+  };
+
+  const visit = (node: ts.Node) => {
+    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      const method = node.expression.name.text;
+      const receiver = node.expression.expression.getText(sf);
+      const arg0 = node.arguments[0];
+
+      if (method === "waitForTimeout") {
+        const stmt = statementOf(node);
+        const after = stmt ? codeAfter(stmt, sf) : "";
+        const intentional = NEGATIVE.some((p) => after.includes(p));
+        const ms = arg0 && ts.isNumericLiteral(arg0) ? Number(arg0.text) : null;
+        add("hard-sleep", node, intentional
+          ? `waitForTimeout(${ms ?? "?"}) guards a "should NOT happen" check; left alone`
+          : `waitForTimeout(${ms ?? "?"}): wait for the element, URL or response you need instead`, { intentional, severity: intentional ? "low" : "high" });
+      }
+
+      if (method === "waitForLoadState" && arg0 && ts.isStringLiteralLike(arg0) && arg0.text === "networkidle") {
+        add("networkidle", node, "waitForLoadState('networkidle'): wait for a specific response or element instead");
+      }
+      if ((method === "goto" || method === "reload" || method === "waitForURL") && node.arguments.some((a) => ts.isObjectLiteralExpression(a) && /waitUntil\s*:\s*['"]networkidle['"]/.test(a.getText(sf)))) {
+        add("networkidle", node, `${method}(..., { waitUntil: 'networkidle' }): wait for a specific response or element instead`);
+      }
+
+      // page.fill(selector, value) takes a selector first; locator.fill(value) does not
+      const selectorFirst = ["locator", "$", "$$", "$eval", "$$eval", "waitForSelector"].includes(method) ||
+        /(^|\.)(page|frame|mainFrame\(\)|\w*Page|\w*Frame)$/.test(receiver);
+      if (LOCATOR_FNS.has(method) && selectorFirst && arg0 && ts.isStringLiteralLike(arg0)) {
+        const why = brittleReason(arg0.text);
+        if (why) add("brittle-locator", arg0, `${why}: "${arg0.text.slice(0, 60)}"; prefer getByRole / getByLabel / getByTestId`);
+      }
+
+      if (node.arguments.some((a) => ts.isObjectLiteralExpression(a) && /\bforce\s*:\s*true\b/.test(a.getText(sf)))) {
+        add("force-click", node, `${method}({ force: true }) skips actionability checks`);
+      }
+
+      if (ACTIONS.has(method) && looksLikePlaywrightReceiver(receiver) && !isAwaitedOrReturned(node) && insideAsync(node)) {
+        add("missing-await", node, `${receiver}.${method}(...) is not awaited`, { fixable: true });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return out.sort((a, b) => a.start - b.start);
+}
+
+/** retries > 0 in a playwright config (not behind process.env.CI ? x : 0, which is reported softer). */
+export function scanConfig(code: string, file: string): Finding[] {
+  const sf = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
+  const out: Finding[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isPropertyAssignment(node) && node.name.getText(sf) === "retries") {
+      const v = node.initializer;
+      const text = v.getText(sf);
+      const nums = (text.match(/\d+/g) || []).map(Number);
+      if (nums.some((n) => n > 0)) {
+        const start = node.getStart(sf);
+        out.push({
+          rule: "retries-mask", file, ...lineCol(sf, start), snippet: node.getText(sf).slice(0, 120), fixable: false,
+          severity: "medium", start, end: node.getEnd(),
+          message: `retries: ${text}; flaky tests pass on retry and stay hidden. Measure with \`antei verify\` (retries 0)`,
+        });
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+export type FileReport = { file: string; findings: Finding[]; score: number };
+
+const WEIGHT = { high: 10, medium: 5, low: 1 };
+
+/** 0 (clean) to 100 (very flake-prone). */
+export function riskScore(findings: Finding[]): number {
+  const raw = findings.filter((f) => !f.intentional).reduce((s, f) => s + WEIGHT[f.severity], 0);
+  return Math.min(100, raw);
+}
+
+export function scanFiles(files: string[], configFile: string | string[] | null): { files: FileReport[]; config: Finding[]; ms: number } {
+  const t0 = Date.now();
+  const reports = files.map((file) => {
+    const findings = scanSource(fs.readFileSync(file, "utf8"), file);
+    return { file, findings, score: riskScore(findings) };
+  });
+  const configs = configFile == null ? [] : Array.isArray(configFile) ? configFile : [configFile];
+  const config = configs.flatMap((c) => scanConfig(fs.readFileSync(c, "utf8"), c));
+  return { files: reports, config, ms: Date.now() - t0 };
+}
