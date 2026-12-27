@@ -109,3 +109,16 @@ test("hand-written class names are not 'generated'; build hashes are", () => {
   assert.strictEqual(brittleReason(".css-1x9f2a"), "generated class name");
   assert.strictEqual(brittleReason(".Button_root__x7Yq2"), "generated class name");
 });
+
+test("force: true in an API call's data and DB counts are not flagged", () => {
+  const { scanSource } = require("../dist/scan");
+  const code = `test("x", async ({ page, request }) => {
+  await request.delete("/api/orders/1", { data: { force: true } });
+  await page.getByRole("button").click({ force: true });
+  expect(await prisma.invite.count({ where: { email } })).toBe(0);
+  expect(await page.locator("li").count()).toBe(3);
+});`;
+  const f = scanSource(code);
+  assert.deepStrictEqual(f.filter((x) => x.rule === "force-click").map((x) => x.line), [3]);
+  assert.deepStrictEqual(f.filter((x) => x.rule === "non-retrying-assert").map((x) => x.line), [5]);
+});

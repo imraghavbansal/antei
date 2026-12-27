@@ -2,6 +2,19 @@
 
 Last run: 27 Dec 2026. Rerun it yourself with `sh bench/run.sh` (clones the repos' history, about 1 GB, and takes about 15 minutes).
 
+## Scorecard
+
+| Metric | What counts as success | Result | How measured |
+|---|---|---|---|
+| **Reproduction rate** | Original failure reproduced | **Not measured on real apps yet.** Planted bugs: 6/6 rare races by run 5 (plain reruns: 2/6 in 3,000 runs); demo race caught on run 4, repro failed 5/5 | Running old commits of real apps needs each app's full stack. A guide to run it on Documenso: [`bench/documenso-repro.md`](../bench/documenso-repro.md) |
+| **Diagnosis accuracy** | Correct cause confirmed by a reviewer | **7 of 14** hand-checked cases (2 only partly); **46 of 50** real fixes whose cause was in the test code; **61 of 775** (8%) of all real fixes | 349 real flaky-fix commits, maintainers' diff as the answer key; 14 checked by hand |
+| **Time to diagnosis** | Minutes until correct diagnosis | Static scan: **2.2 ms per file** (all 775 files in 1.7 s). Race hunt: **22 s** on the demo; **2.1 min** for 6 races vs about 43 min of plain reruns that found 2 | Wall-clock on a 2-core machine |
+| **Fix verification** | Improvement holds on fresh runs | Demo: 0/10 → **10/10** under stress; flaky API: 6/10 → **10/10** with replay. `antei fix` wrote the maintainers' exact line **6 of 6** times | `antei verify` with retries off, `prove` receipts |
+| **False positives** | Stable code incorrectly flagged | **0 of 30** wrong patterns in a random sample of today's findings (after fixing the 6 of 30 the first sample found) | Hand check of random findings across the 11 projects |
+| **Cost** | CI minutes and developer time | Scan and ESLint: free and instant. `verify`: N× one test's runtime (10 runs by default). `race`: about 5–30 runs per test | Counted from the runs each command makes |
+
+What this says: antei is reliable at the patterns it looks for (no wrong patterns in 30), fast, and its fixes hold. Reading code alone, it finds the cause of 8% of real flaky-test fixes, and of 7 in 14 hand-checked cases. Whether `race`, `replay` and `verify` catch the rest on real apps hasn't been measured yet: that's the open gap.
+
 ## The question
 
 When a team fixes a flaky Playwright test, would antei have pointed at the problem *before* they spent time finding it?
@@ -20,14 +33,14 @@ When a team fixes a flaky Playwright test, would antei have pointed at the probl
 | What the maintainers' fix did | Fixes | antei flagged the changed line |
 |---|---:|---:|
 | Removed `waitForLoadState('networkidle')` | 8 | **8** |
-| Removed `{ force: true }` | 4 | **4** |
+| Removed `{ force: true }` from a click | 3 | **3** (a 4th "force" removal was an API cleanup flag in a deleted file, not a click) |
 | Removed a hard sleep (`waitForTimeout`) | 24 | **20** |
 | Replaced `expect(await x.count())`-style checks with web-first assertions | 9 | **9** |
 | Added a missing `await` in front of an action or assertion | 6 | **6**, and `antei fix` wrote the same line the maintainers wrote in all 6 |
-| Switched to a better locator | 86 | 15 |
+| Switched to a better locator | 86 | 14 |
 | Added some other wait or assertion | 237 | 26 |
 | Changed test logic or test data | 327 | 4 |
-| **All fixes** | **775** | **64 (8%)** |
+| **All fixes** | **775** | **61 (8%)** |
 
 Categories overlap (one fix can do several things), so the rows don't add up to the total.
 
@@ -70,13 +83,14 @@ Re-running these exact old tests means booting each real app at that commit (dat
 
 ## What the benchmark changed in antei
 
-Running this found five gaps, now fixed (0.2.0):
+Running this found six gaps, now fixed (0.2.0 and 0.2.1):
 
 1. **Un-awaited web-first assertions and `locator.waitFor()`** weren't flagged. Missing-await fixes went from 1 of 6 caught to 6 of 6.
 2. **New rule: read-once assertions** (`expect(await locator.count()).toBe(0)`, `isVisible()`, `textContent()`, ...). Caught 9 of 9 real fixes of this pattern.
 3. **The "intentional sleep" check was too loose.** It skipped any sleep with a `toBeHidden()` within three lines, even when a click sat in between (case 5). Now a sleep counts as intentional only when the very next statement is the "should NOT happen" assertion.
 4. **The receiver check was too strict** for read-once assertions (`avatarLocator`, `classicProducts`), so 3 real cases were missed.
 5. **"Generated class name" was a false alarm on hand-written CSS.** It flagged Element's `.mx_RoomView_body` and Payload's `.upload__createNewToggler` (890 findings in Element alone, and some of the earlier "better locator" hits). Now only real build hashes count (`css-1x9f2a`, `sc-bdVaJa`, `Button_root__x7Yq2`). This lowered the overall score from 14% to 8%: those hits were luck, not diagnosis.
+6. **Two more false alarms, found by hand-checking 30 random findings in today's code** (6 of 30 were wrong): `force: true` inside an API call's options (`request.delete(url, { data: { force: true } })`, used by WooCommerce and Gutenberg to force-delete test data) was flagged as a forced click, and `expect(await prisma.invite.count({...}))` was flagged as a read-once page check. Now only an action's own `force` option counts, and `count()` with arguments (a database or API client) is skipped. A fresh sample of 30 after the fix: **30 of 30 were the pattern claimed**, 2 of them deliberate uses with a comment explaining why.
 
 ## Limits
 

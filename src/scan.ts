@@ -200,7 +200,9 @@ export function scanSource(code: string, file = "spec.ts"): Finding[] {
         if (why) add("brittle-locator", arg0, `${why}: "${arg0.text.slice(0, 60)}"; prefer getByRole / getByLabel / getByTestId`);
       }
 
-      if (node.arguments.some((a) => ts.isObjectLiteralExpression(a) && /\bforce\s*:\s*true\b/.test(a.getText(sf)))) {
+      // only an action's own options: request.delete(url, { data: { force: true } }) is an API flag, not a forced click
+      const FORCEABLE = new Set(["click", "dblclick", "tap", "check", "uncheck", "setChecked", "hover", "fill", "clear", "selectOption", "dragTo", "selectText", "press", "type", "pressSequentially"]);
+      if (FORCEABLE.has(method) && node.arguments.some((a) => ts.isObjectLiteralExpression(a) && a.properties.some((pr) => ts.isPropertyAssignment(pr) && pr.name.getText(sf) === "force" && pr.initializer.kind === ts.SyntaxKind.TrueKeyword))) {
         add("force-click", node, `${method}({ force: true }) skips actionability checks`);
       }
 
@@ -212,7 +214,11 @@ export function scanSource(code: string, file = "spec.ts"): Finding[] {
         if ((callee === "expect" || callee === "expect.soft") && a0 && ts.isAwaitExpression(a0) && ts.isCallExpression(a0.expression) && ts.isPropertyAccessExpression(a0.expression.expression)) {
           const read = a0.expression.expression.name.text;
           const on = a0.expression.expression.expression.getText(sf);
-          if (ONE_SHOT[read] && (read === "url" || read === "title" ? /page/i.test(on) : !/^(JSON|Object|Math|Array|response|res|data|json|body)\b/.test(on))) {
+          // Playwright's count/textContent/innerText/allTextContents take no arguments; a DB or API client's do
+          const noArgReads = new Set(["count", "textContent", "innerText", "allTextContents", "innerHTML", "inputValue", "url", "title"]);
+          const argsOk = !noArgReads.has(read) || a0.expression.arguments.length === 0;
+          const notClient = !/\b(prisma|db|database|knex|sql|repo|repository|model|client|api|request|response|res|data|json|body|JSON|Object|Math|Array)\b/i.test(on.split(".")[0]);
+          if (ONE_SHOT[read] && argsOk && (read === "url" || read === "title" ? /page/i.test(on) : notClient)) {
             add("non-retrying-assert", node, `expect(await ${on.split("\n")[0].slice(0, 50)}.${read}()).${method}(...) checks once; use await expect(${read === "url" || read === "title" ? "page" : "locator"}).${ONE_SHOT[read]}`);
           }
         }
