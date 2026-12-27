@@ -1,0 +1,3864 @@
+{
+"antei_version": "0.3.0",
+"scanner_sha256_prefix": "e511d724661d5487",
+"repos": [
+"supabase/supabase",
+"appsmithorg/appsmith",
+"grafana/grafana",
+"mattermost/mattermost",
+"directus/directus"
+],
+"cases": 263,
+"flagged": 38,
+"sha256_of_rows": "5c0d53ec3f99e0530558e183fa0be58f2fde9617ae1b772889ed3b341218adfa",
+"rows": [
+{
+"repo": "appsmithorg/appsmith",
+"sha": "40f52bdad",
+"msg": "test: Cypress | Folder structure correction (#23568)",
+"file": "app/client/cypress/e2e/Regression_TestSuite/ClientSideTests/OtherUIFeatures/DuplicateApplication_spec.js",
+"kinds": [
+"removed force"
+],
+"findings": 2,
+"hit": [
+"force-click@29",
+"force-click@30"
+],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "cabf53a54",
+"msg": "Dashboards: Fix flaky dashboard-login-title sign-out e2e test (#140055)",
+"file": "e2e-playwright/dashboards-suite/dashboard-login-title.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "cabf53a54",
+"msg": "Dashboards: Fix flaky dashboard-login-title sign-out e2e test (#140055)",
+"file": "e2e-playwright/dashboards-suite/section-login-title.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "286966f0e",
+"msg": "Dashboards: Fix flaky variable edit actions popover E2E test (#140947)",
+"file": "e2e-playwright/dashboard-new-layouts/variables/dashboards-variable-edit-actions-popover.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "20172a3cb",
+"msg": "E2E: Wait for scroll to settle before opening nested table data link tooltip (#140274)",
+"file": "e2e-playwright/panels-suite/table-nested.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 7,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "c9f71fca7",
+"msg": "E2E: Wait for selected variable before rename in dashboards-variable-names test (#139034)",
+"file": "e2e-playwright/dashboard-new-layouts/variables/dashboards-variable-names.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "bee994c61",
+"msg": "E2E: Fix flaky dashboard-login-title reload race (#139495)",
+"file": "e2e-playwright/dashboards-suite/dashboard-login-title.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "2b02f08ee",
+"msg": "Chore: Notebooks fix flaky e2e test waiting for the filtered search (#139493)",
+"file": "e2e-playwright/notebooks-suite/notebook-crud.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "0bdeebf4a",
+"msg": "Plugins: Fix flaky enable/disable app plugin e2e test (#139124)",
+"file": "e2e-playwright/test-plugins/grafana-test-app/tests/utils.ts",
+"kinds": [
+"added await",
+"mocked network"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "363ba0f6e",
+"msg": "E2E: Fix flaky section-login-title test dashboard uid collisions (#139033)",
+"file": "e2e-playwright/dashboards-suite/section-login-title.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "9a9082507",
+"msg": "Dashboards: Address variables list E2E flakiness (#136284)",
+"file": "e2e-playwright/dashboard-new-layouts/variables/dashboards-variable-list.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "ffcde78f7",
+"msg": "Dashboards: Disable flaky test (#135473)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboard-tabs-scroll.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "00be4526e",
+"msg": "E2E: Fix flaky section-login-title test in enterprise CI (#135370)",
+"file": "e2e-playwright/dashboards-suite/section-login-title.spec.ts",
+"kinds": [
+"added await",
+"mocked network"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "f9f6f6827",
+"msg": "Plugin E2E: Retry switch toggles in panel edit tests to fix flake (#135190)",
+"file": "e2e-playwright/plugin-e2e/plugin-e2e-api-tests/as-admin-user/panelEditPage.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion",
+"retries/timeout"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "3e968b473",
+"msg": "chore: fix or skip detected flaky tests (#134910)",
+"file": "e2e-playwright/journey-tracking/browse-to-resource.spec.ts",
+"kinds": [
+"added a wait/assertion",
+"skipped the test"
+],
+"findings": 11,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "3e968b473",
+"msg": "chore: fix or skip detected flaky tests (#134910)",
+"file": "e2e-playwright/smoke-tests-suite/accessibility.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 1,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "1451038f6",
+"msg": "Annotations: Temporarily skip flaky annotations E2E tests (#133383)",
+"file": "e2e-playwright/panels-suite/annotations-clustering.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "1451038f6",
+"msg": "Annotations: Temporarily skip flaky annotations E2E tests (#133383)",
+"file": "e2e-playwright/panels-suite/annotations.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "b8c1ef2da",
+"msg": "Chore: Bump @grafana/plugin-e2e to 3.12.0 and fix flaky panels smoke test (#131986)",
+"file": "e2e-playwright/smoke-tests-suite/panels.spec.ts",
+"kinds": [
+"added await",
+"removed force"
+],
+"findings": 2,
+"hit": [
+"force-click@36",
+"force-click@65"
+],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "41026cdc5",
+"msg": "Dashboards: Fix flaky datasource variable E2E test by awaiting async type options (#131308",
+"file": "e2e-playwright/dashboard-new-layouts/page-objects/sidebar/VariableOptions.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "6b25e84e8",
+"msg": "Stat: Fix E2E flake from page-wide panel locators (#131193)",
+"file": "e2e-playwright/panels-suite/stat.spec.ts",
+"kinds": [
+"added a wait/assertion",
+"better locator"
+],
+"findings": 0,
+"hit": [],
+"hunks": 50,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "16eba4609",
+"msg": "Canvas: Fix flaky icon mappings e2e test (#129415)",
+"file": "e2e-playwright/panels-suite/canvas-icon-mappings.spec.ts",
+"kinds": [
+"added a wait/assertion",
+"removed networkidle",
+"retries/timeout"
+],
+"findings": 5,
+"hit": [
+"networkidle@43",
+"non-retrying-assert@48"
+],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "8baac86b0",
+"msg": "test: Fix E2E flakiness when drag'n'dropping rows or tabs (again) (#129416)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboard-repeats-row-layout.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "8baac86b0",
+"msg": "test: Fix E2E flakiness when drag'n'dropping rows or tabs (again) (#129416)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboards-repeats-tabs-layout.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 1,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "e0e91395a",
+"msg": "test: Fix E2E flakiness when drag'n'dropping rows or tabs (#129321)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboard-repeats-row-layout.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "e0e91395a",
+"msg": "test: Fix E2E flakiness when drag'n'dropping rows or tabs (#129321)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboards-repeats-tabs-layout.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 1,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "f22e0e55e",
+"msg": "Chore: Disable keybinds flaky test (#129023)",
+"file": "e2e-playwright/various-suite/keybinds.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 1,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "2b6c3d652",
+"msg": "Timeseries: Fix flaky tooltip e2e test (#128617)",
+"file": "e2e-playwright/panels-suite/timeseries.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 2,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "456247ae1",
+"msg": "Alerting: Fix flaky e2e (#127773)",
+"file": "e2e-playwright/alerting-suite/create-grafana-rule.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 33,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "456247ae1",
+"msg": "Alerting: Fix flaky e2e (#127773)",
+"file": "e2e-playwright/alerting-suite/pages/AlertRuleEditPage.ts",
+"kinds": [
+"added await",
+"added a wait/assertion",
+"retries/timeout"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "456247ae1",
+"msg": "Alerting: Fix flaky e2e (#127773)",
+"file": "e2e-playwright/alerting-suite/saved-searches.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 9,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "72b8fc1a8",
+"msg": "XYChart: Skip flaky e2e test (#128389)",
+"file": "e2e-playwright/panels-suite/xychart.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 1,
+"hit": [],
+"hunks": 1,
+"autoFixLines": [
+134
+]
+},
+{
+"repo": "grafana/grafana",
+"sha": "b73f44fdc",
+"msg": "Table: Re-enable flaky datalinks e2e now that codemirror editor is in DataLinks modal (#12",
+"file": "e2e-playwright/panels-suite/table-kitchenSink.spec.ts",
+"kinds": [
+"added await",
+"better locator"
+],
+"findings": 17,
+"hit": [
+"missing-await@318",
+"missing-await@319",
+"missing-await@349"
+],
+"hunks": 8,
+"autoFixLines": [
+124,
+128,
+134,
+139,
+250,
+260,
+318,
+319,
+335,
+336,
+349,
+417
+]
+},
+{
+"repo": "grafana/grafana",
+"sha": "145ca9377",
+"msg": "E2E: Fix and unskip flaky ReturnToPrevious test (#127958)",
+"file": "e2e-playwright/various-suite/return-to-previous.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "b5714e307",
+"msg": "Geomap: Fix flaky ResourcePicker icon-folder e2e test (#127100)",
+"file": "e2e-playwright/panels-suite/geomap-layer-types.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "d143fde3c",
+"msg": "Share Externally: Re-enable and de-flake share externally create e2e test (#126988)",
+"file": "e2e-playwright/dashboards-suite/dashboard-share-externally-create.spec.ts",
+"kinds": [
+"removed force"
+],
+"findings": 2,
+"hit": [],
+"hunks": 6,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "5eaa52ba5",
+"msg": "Alerting: fix flakey E2E and unit tests (#126263)",
+"file": "e2e-playwright/alerting-suite/create-grafana-rule.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 5,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "17afa934c",
+"msg": "Dashboard E2E: Reduce timeout for scroll to fix flaky test (#125388)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboard-tabs-scroll.spec.ts",
+"kinds": [
+"retries/timeout"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "2f3d4a657",
+"msg": "Unified Storage: extract KV and resource DB construction into Wire providers (#124842)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboard-tabs-scroll.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "12fd0aab8",
+"msg": "test(skip): ticket-skipit-shipit for a flaky timeseries tooltip E2E test (#124171)",
+"file": "e2e-playwright/panels-suite/timeseries.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 2,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "d7feb3b73",
+"msg": "Dashboards E2E: Skip flaky test (#123703)",
+"file": "e2e-playwright/various-suite/filter-annotations.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 2,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "f4a4a35ba",
+"msg": "E2E: fix perf-test flakiness caused by unhandled response.body() error (#123323)",
+"file": "e2e-playwright/utils/RequestsRecorder.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "f4a4a35ba",
+"msg": "E2E: fix perf-test flakiness caused by unhandled response.body() error (#123323)",
+"file": "e2e-playwright/various-suite/perf-test.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "b6226ec4d",
+"msg": "Dashboards: Fix flaky browse spec by using unique UIDs per run (#123097)",
+"file": "e2e-playwright/dashboards-suite/dashboard-browse.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 1,
+"hit": [
+"force-click@92"
+],
+"hunks": 5,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "b6226ec4d",
+"msg": "Dashboards: Fix flaky browse spec by using unique UIDs per run (#123097)",
+"file": "e2e-playwright/dashboards-suite/import-dashboard.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "a47d05c3c",
+"msg": "Dashboards E2E: Skip flaky test for dependent options removal (#122845)",
+"file": "e2e-playwright/dashboards-suite/set-options-from-ui.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "2f56cf137",
+"msg": "test: Follow-up prevent E2E flakiness (ad hoc vars) (#121860)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboards-edit-adhoc-variables.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "fa960ca0b",
+"msg": "test: Prevent E2E flakiness (ad hoc vars) (#121853)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboards-edit-adhoc-variables.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "f8eb64c8b",
+"msg": "Share Externally: Skip flaky test (#121844)",
+"file": "e2e-playwright/dashboards-suite/dashboard-share-externally-create.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 2,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "a89f2ecf9",
+"msg": "E2E: Fix flaky ReturnToPrevious test by using direct URL navigation (#121658)",
+"file": "e2e-playwright/various-suite/return-to-previous.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 6,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "5304573d2",
+"msg": "Table: Fix flaky cross-filter tests (#121757)",
+"file": "e2e-playwright/panels-suite/table-kitchenSink.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 17,
+"hit": [],
+"hunks": 3,
+"autoFixLines": [
+114,
+118,
+124,
+129,
+240,
+250,
+306,
+307,
+323,
+324,
+337,
+409
+]
+},
+{
+"repo": "grafana/grafana",
+"sha": "5304573d2",
+"msg": "Table: Fix flaky cross-filter tests (#121757)",
+"file": "e2e-playwright/panels-suite/table-nested.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 6,
+"hit": [],
+"hunks": 8,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "5304573d2",
+"msg": "Table: Fix flaky cross-filter tests (#121757)",
+"file": "e2e-playwright/panels-suite/table-utils.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "a654bf2b2",
+"msg": "E2E: Skip flaky ReturnToPrevious test suite (#121644)",
+"file": "e2e-playwright/various-suite/return-to-previous.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "58124094c",
+"msg": "PublicDashboards: Address flaky e2e test (#121555)",
+"file": "e2e-playwright/dashboards-suite/dashboard-public-create.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 4,
+"hit": [],
+"hunks": 12,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "5551b43e7",
+"msg": "Dashboard: Skip flaky \"View a dashboard\" e2e test (#121087)",
+"file": "e2e-playwright/dashboard-cujs/dashboard-view.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 11,
+"hit": [],
+"hunks": 1,
+"autoFixLines": [
+56,
+57,
+121
+]
+},
+{
+"repo": "grafana/grafana",
+"sha": "f4b97b6ef",
+"msg": "E2E: Fix flaky dashboard variable test (#120931)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboards-edit-variables.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 7,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "f4b97b6ef",
+"msg": "E2E: Fix flaky dashboard variable test (#120931)",
+"file": "e2e-playwright/dashboard-new-layouts/utils.ts",
+"kinds": [
+"ADDED a hard sleep",
+"added await"
+],
+"findings": 1,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "87d33df9b",
+"msg": "Dashboards: Skip a flakey test (#120993)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboards-edit-panel-title-description.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 1,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "88e22c79e",
+"msg": "Scopes: fix flaky selectScope E2E helper by waiting for viewport (#120724)",
+"file": "e2e-playwright/utils/scope-helpers.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 5,
+"hit": [
+"force-click@292"
+],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "8d2ae2b8d",
+"msg": "Dashboards E2E: Temporarily disable flaky tests (#119900)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboard-repeats-row-layout.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "8d2ae2b8d",
+"msg": "Dashboards E2E: Temporarily disable flaky tests (#119900)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboards-edit-variables.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "23c6c1e50",
+"msg": "CI: Speed up Playwright e2e tests workflow (#119277)",
+"file": "e2e-playwright/dashboards-suite/dashboard-timepicker.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "cfc99e40a",
+"msg": "E2E: Fix flaky test (#116841)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboards-add-panel.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 1,
+"hit": [
+"missing-await@53"
+],
+"hunks": 1,
+"autoFixLines": [
+53
+]
+},
+{
+"repo": "grafana/grafana",
+"sha": "2472555af",
+"msg": "Add to dashboard: expose add to dashboard form component for external apps (#112609)",
+"file": "e2e-playwright/test-plugins/grafana-extensionstest-app/tests/useExposedComponent.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "1492db8ea",
+"msg": "Grafana: Fix main build by skipping flaky test (#113138)",
+"file": "e2e-playwright/smoke-tests-suite/panels.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "e818234a4",
+"msg": "E2E: Skip flaky test (#112964)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboards-move-panel.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "e14a43811",
+"msg": "E2E: Fix dashboard-new-layout flaky test goToEmbeddedPanel (#112380)",
+"file": "e2e-playwright/dashboard-new-layouts/utils.ts",
+"kinds": [
+"added await"
+],
+"findings": 1,
+"hit": [
+"missing-await@188"
+],
+"hunks": 1,
+"autoFixLines": [
+188
+]
+},
+{
+"repo": "grafana/grafana",
+"sha": "4b2bb4693",
+"msg": "E2E: Fix trace-view-scrolling test flakiness (#111896)",
+"file": "e2e-playwright/various-suite/trace-view-scrolling.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion",
+"retries/timeout"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "0ca2843fa",
+"msg": "E2E: Disable flaky Table e2e tests for DataLinks for now (#108980)",
+"file": "e2e-playwright/panels-suite/table-kitchenSink.spec.ts",
+"kinds": [
+"skipped the test"
+],
+"findings": 14,
+"hit": [],
+"hunks": 1,
+"autoFixLines": [
+117,
+124,
+131,
+153,
+157,
+241,
+251,
+315,
+316,
+332,
+333,
+346
+]
+},
+{
+"repo": "grafana/grafana",
+"sha": "20b08ccaa",
+"msg": "Add `v2beta1` api version: Consolidate schema breaking changes  (#108172)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboard-duplicate-panel.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 1,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "20b08ccaa",
+"msg": "Add `v2beta1` api version: Consolidate schema breaking changes  (#108172)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboard-group-panels.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 2,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "20b08ccaa",
+"msg": "Add `v2beta1` api version: Consolidate schema breaking changes  (#108172)",
+"file": "e2e-playwright/dashboard-new-layouts/dashboards-panel-layouts.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 4,
+"hit": [],
+"hunks": 1,
+"autoFixLines": [
+73,
+88,
+107
+]
+},
+{
+"repo": "grafana/grafana",
+"sha": "9ea104232",
+"msg": "Dashboard: POC to run existing e2e with `dashboardScene` feature toggle (#84598)",
+"file": "packages/grafana-e2e-selectors/src/selectors/pages.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "af4382e4c",
+"msg": "plugin-e2e: Fix flaky test (#83370)",
+"file": "e2e/plugin-e2e/plugin-e2e-api-tests/as-admin-user/panelEditPage.spec.ts",
+"kinds": [
+"mocked network"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "grafana/grafana",
+"sha": "1fe32479d",
+"msg": "Scenes: Annotations functionality in settings (#81361)",
+"file": "packages/grafana-e2e-selectors/src/selectors/pages.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "f8fa9df95",
+"msg": "Redesign the message composer: move controls into a + menu (#40133)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/message_priority.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "f8fa9df95",
+"msg": "Redesign the message composer: move controls into a + menu (#40133)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/post_create.ts",
+"kinds": [
+"added a wait/assertion",
+"better locator",
+"retries/timeout"
+],
+"findings": 0,
+"hit": [],
+"hunks": 18,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "f8fa9df95",
+"msg": "Redesign the message composer: move controls into a + menu (#40133)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/post_edit.ts",
+"kinds": [
+"added await",
+"added a wait/assertion",
+"better locator"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "f8fa9df95",
+"msg": "Redesign the message composer: move controls into a + menu (#40133)",
+"file": "e2e-tests/playwright/specs/functional/channels/ai/rewrite_korean.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "f8fa9df95",
+"msg": "Redesign the message composer: move controls into a + menu (#40133)",
+"file": "e2e-tests/playwright/specs/functional/channels/burn_on_read/dm_gm_flow.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 2,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "f8fa9df95",
+"msg": "Redesign the message composer: move controls into a + menu (#40133)",
+"file": "e2e-tests/playwright/specs/functional/channels/post_attributes/post_attributes_composer.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 1,
+"hit": [],
+"hunks": 16,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "f8fa9df95",
+"msg": "Redesign the message composer: move controls into a + menu (#40133)",
+"file": "e2e-tests/playwright/specs/functional/channels/post_attributes/post_attributes_roles.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "f8fa9df95",
+"msg": "Redesign the message composer: move controls into a + menu (#40133)",
+"file": "e2e-tests/playwright/specs/functional/channels/post_attributes/support.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "f8fa9df95",
+"msg": "Redesign the message composer: move controls into a + menu (#40133)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/helpers.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "f8fa9df95",
+"msg": "Redesign the message composer: move controls into a + menu (#40133)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/webapp/demo_file_components.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 6,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "f8fa9df95",
+"msg": "Redesign the message composer: move controls into a + menu (#40133)",
+"file": "e2e-tests/playwright/specs/functional/system_console/self_deleting_messages.spec.ts",
+"kinds": [
+"added a wait/assertion",
+"retries/timeout"
+],
+"findings": 24,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "e7d32f9da",
+"msg": "[MM-72360] Fix spacing, contrast and wording on the Site Health page (#40433)",
+"file": "e2e-tests/playwright/lib/src/ui/components/system_console/sections/reporting/site_health.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 1,
+"hit": [],
+"hunks": 5,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "e7d32f9da",
+"msg": "[MM-72360] Fix spacing, contrast and wording on the Site Health page (#40433)",
+"file": "e2e-tests/playwright/lib/src/ui/components/system_console/sidebar.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "a0850b9b0",
+"msg": "Feature access channel policy (#39570)",
+"file": "e2e-tests/playwright/specs/functional/system_console/abac/policies/permission_policies_list.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 3,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "a0850b9b0",
+"msg": "Feature access channel policy (#39570)",
+"file": "e2e-tests/playwright/specs/functional/system_console/abac/support.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 109,
+"hit": [
+"networkidle@1425"
+],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "2412cad80",
+"msg": "Migrate icon-only buttons to Compass IconButton (#39029)",
+"file": "e2e-tests/playwright/specs/accessibility/channels/invite_people_dialog.spec.ts",
+"kinds": [
+"added a wait/assertion",
+"better locator"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "2400aa0ac",
+"msg": "fix(e2e): click Compass Switch labels instead of forcing clicks on their inputs (#39372)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/channel_settings/configuration_settings.ts",
+"kinds": [
+"removed force"
+],
+"findings": 8,
+"hit": [
+"force-click@65",
+"force-click@72",
+"force-click@79",
+"force-click@86",
+"force-click@110",
+"force-click@117",
+"force-click@198",
+"force-click@205"
+],
+"hunks": 14,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "2400aa0ac",
+"msg": "fix(e2e): click Compass Switch labels instead of forcing clicks on their inputs (#39372)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/new_channel_modal.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "2400aa0ac",
+"msg": "fix(e2e): click Compass Switch labels instead of forcing clicks on their inputs (#39372)",
+"file": "e2e-tests/playwright/lib/src/ui/pages/recaps.ts",
+"kinds": [
+"added a wait/assertion",
+"removed force"
+],
+"findings": 3,
+"hit": [
+"force-click@59",
+"force-click@270",
+"force-click@276"
+],
+"hunks": 10,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "2400aa0ac",
+"msg": "fix(e2e): click Compass Switch labels instead of forcing clicks on their inputs (#39372)",
+"file": "e2e-tests/playwright/lib/src/ui/pages/system_console.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 2,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "2400aa0ac",
+"msg": "fix(e2e): click Compass Switch labels instead of forcing clicks on their inputs (#39372)",
+"file": "e2e-tests/playwright/specs/functional/channels/channel_classification/channel_classification.spec.ts",
+"kinds": [
+"removed force"
+],
+"findings": 14,
+"hit": [
+"force-click@84",
+"force-click@101",
+"force-click@129",
+"force-click@167",
+"force-click@224",
+"force-click@248",
+"force-click@284",
+"force-click@326",
+"force-click@339",
+"force-click@352",
+"force-click@377"
+],
+"hunks": 16,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "2400aa0ac",
+"msg": "fix(e2e): click Compass Switch labels instead of forcing clicks on their inputs (#39372)",
+"file": "e2e-tests/playwright/specs/functional/system_console/abac/policies/channel_integration.spec.ts",
+"kinds": [
+"added await",
+"removed force",
+"retries/timeout"
+],
+"findings": 28,
+"hit": [
+"force-click@114",
+"hard-sleep@116"
+],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "e190c0f1e",
+"msg": "Migrate product Buttons from shared to compass-ui (#38903)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/delete_post_confirmation_dialog.ts",
+"kinds": [
+"better locator"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "e190c0f1e",
+"msg": "Migrate product Buttons from shared to compass-ui (#38903)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/marketplace_modal.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "e190c0f1e",
+"msg": "Migrate product Buttons from shared to compass-ui (#38903)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/restore_post_confirmation_dialog.ts",
+"kinds": [
+"better locator"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "e190c0f1e",
+"msg": "Migrate product Buttons from shared to compass-ui (#38903)",
+"file": "e2e-tests/playwright/specs/accessibility/channels/settings_dialog/notifications.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 5,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "4d716b67f",
+"msg": "fix(e2e): repair master flakes from the channel intro user limit and tour-tip pulse rings ",
+"file": "e2e-tests/playwright/lib/src/test_fixture.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "4d716b67f",
+"msg": "fix(e2e): repair master flakes from the channel intro user limit and tour-tip pulse rings ",
+"file": "e2e-tests/playwright/specs/functional/channels/channel_settings/channel_headers.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 2,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/lib/src/test_fixture.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/helpers.ts",
+"kinds": [
+"removed hard sleep"
+],
+"findings": 0,
+"hit": [],
+"hunks": 5,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/server/slash_commands/demo_dialog.spec.ts",
+"kinds": [
+"removed hard sleep",
+"added await",
+"added a wait/assertion"
+],
+"findings": 9,
+"hit": [
+"hard-sleep@48",
+"hard-sleep@106",
+"hard-sleep@122",
+"hard-sleep@159",
+"hard-sleep@175",
+"hard-sleep@209",
+"hard-sleep@225",
+"hard-sleep@261",
+"hard-sleep@277"
+],
+"hunks": 41,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/server/slash_commands/demo_dialog_date.spec.ts",
+"kinds": [
+"removed hard sleep",
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 13,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/server/slash_commands/demo_dialog_field_refresh.spec.ts",
+"kinds": [
+"removed hard sleep",
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 18,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/server/slash_commands/demo_interactive.spec.ts",
+"kinds": [
+"removed hard sleep",
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 11,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/server/slash_commands/demo_list_files.spec.ts",
+"kinds": [
+"removed hard sleep",
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 11,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/server/slash_commands/demo_plugin_hook_toggle.spec.ts",
+"kinds": [
+"removed hard sleep",
+"added await",
+"added a wait/assertion"
+],
+"findings": 1,
+"hit": [
+"hard-sleep@53"
+],
+"hunks": 13,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/webapp/demo_channel_header_button.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 11,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/webapp/demo_file_components.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 29,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/webapp/demo_root_modal_menus.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 20,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/webapp/demo_root_modal_post_dropdown.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 13,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/webapp/demo_root_modal_user_actions.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 17,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/webapp/demo_sidebar_components.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 13,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/webapp/demo_user_settings.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 12,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin_installation.spec.ts",
+"kinds": [
+"removed hard sleep",
+"added a wait/assertion"
+],
+"findings": 1,
+"hit": [
+"hard-sleep@54"
+],
+"hunks": 14,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03f584b73",
+"msg": "test(e2e): add pw.ensureDemoPlugin fixture, dedupe demo plugin URL (#38918)",
+"file": "e2e-tests/playwright/upgrade-specs/upgrade_fixtures.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "bce346e79",
+"msg": "MM-70640: Update EXIF metadata handling when reading image orientation (#38739)",
+"file": "e2e-tests/playwright/specs/functional/channels/post_list/initial_scroll_unread.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "af4c3cfde",
+"msg": "Fix flaky autotranslation e2e tests and duplicate \"AI Actions\" button (#38965)",
+"file": "e2e-tests/playwright/specs/functional/channels/autotranslation/autotranslation.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion",
+"mocked network"
+],
+"findings": 0,
+"hit": [],
+"hunks": 5,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "af4c3cfde",
+"msg": "Fix flaky autotranslation e2e tests and duplicate \"AI Actions\" button (#38965)",
+"file": "e2e-tests/playwright/specs/functional/channels/autotranslation/autotranslation_ui.spec.ts",
+"kinds": [
+"added await",
+"mocked network"
+],
+"findings": 0,
+"hit": [],
+"hunks": 6,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "85e95437a",
+"msg": "[MM-70822] Explain the blocked section switch while editing a channel permission rule (#38",
+"file": "e2e-tests/playwright/specs/functional/channels/channel_settings/channel_perm_rules_v0_4.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion",
+"retries/timeout"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "ef6957a5f",
+"msg": "Fix flaky post-list scroll and Global Attributes menu-height Playwright specs (#38871)",
+"file": "e2e-tests/playwright/specs/functional/channels/post_list/initial_scroll_read.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "ef6957a5f",
+"msg": "Fix flaky post-list scroll and Global Attributes menu-height Playwright specs (#38871)",
+"file": "e2e-tests/playwright/specs/functional/channels/post_list/initial_scroll_unread.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "ef6957a5f",
+"msg": "Fix flaky post-list scroll and Global Attributes menu-height Playwright specs (#38871)",
+"file": "e2e-tests/playwright/specs/functional/system_console/global_attributes/global_attributes_form.spec.ts",
+"kinds": [
+"added a wait/assertion",
+"retries/timeout"
+],
+"findings": 5,
+"hit": [],
+"hunks": 5,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "03e5d9083",
+"msg": "[MM-70936] Show a \"Managed by\" indicator on the Applies-to Users card when an attribute is",
+"file": "e2e-tests/playwright/specs/functional/system_console/global_attributes/global_attributes_form.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 2,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "e5c0b8a5c",
+"msg": "Cascade matching display_name to linked fields when renaming a global attribute (#38647)",
+"file": "e2e-tests/playwright/specs/functional/system_console/global_attributes/global_attributes_form.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 1,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "3db1a9adf",
+"msg": "MM-70669: Migrate CPA fields into Global Attributes templates (#38537)",
+"file": "e2e-tests/playwright/specs/functional/channels/search/mobile_rhs_focus.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 1,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "3db1a9adf",
+"msg": "MM-70669: Migrate CPA fields into Global Attributes templates (#38537)",
+"file": "e2e-tests/playwright/specs/functional/system_console/board_attributes/board_attributes_edge.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "3db1a9adf",
+"msg": "MM-70669: Migrate CPA fields into Global Attributes templates (#38537)",
+"file": "e2e-tests/playwright/specs/functional/system_console/global_attributes/channel_resource_configuration.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "3db1a9adf",
+"msg": "MM-70669: Migrate CPA fields into Global Attributes templates (#38537)",
+"file": "e2e-tests/playwright/specs/functional/system_console/global_attributes/classification_attribute.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 5,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "3db1a9adf",
+"msg": "MM-70669: Migrate CPA fields into Global Attributes templates (#38537)",
+"file": "e2e-tests/playwright/specs/functional/system_console/global_attributes/global_attributes_form.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 1,
+"hit": [],
+"hunks": 17,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "3db1a9adf",
+"msg": "MM-70669: Migrate CPA fields into Global Attributes templates (#38537)",
+"file": "e2e-tests/playwright/specs/functional/system_console/global_attributes/global_attributes_listing.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 16,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "3db1a9adf",
+"msg": "MM-70669: Migrate CPA fields into Global Attributes templates (#38537)",
+"file": "e2e-tests/playwright/specs/functional/system_console/session_attributes/session_attributes.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 6,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "3db1a9adf",
+"msg": "MM-70669: Migrate CPA fields into Global Attributes templates (#38537)",
+"file": "e2e-tests/playwright/specs/functional/system_console/user_attributes/user_attributes.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "3db1a9adf",
+"msg": "MM-70669: Migrate CPA fields into Global Attributes templates (#38537)",
+"file": "e2e-tests/playwright/specs/functional/system_console/user_attributes/user_attributes_display_name.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "01fd4cfe2",
+"msg": "Stabilize flaky Cypress and Playwright E2E specs (#38300)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/burn_on_read_concealed_placeholder.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "01fd4cfe2",
+"msg": "Stabilize flaky Cypress and Playwright E2E specs (#38300)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/center_view.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 7,
+"hit": [],
+"hunks": 3,
+"autoFixLines": [
+181,
+189,
+197
+]
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "01fd4cfe2",
+"msg": "Stabilize flaky Cypress and Playwright E2E specs (#38300)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/post_create.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 6,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "01fd4cfe2",
+"msg": "Stabilize flaky Cypress and Playwright E2E specs (#38300)",
+"file": "e2e-tests/playwright/specs/accessibility/channels/add_people_to_channel_dialog.spec.ts",
+"kinds": [
+"added a wait/assertion",
+"better locator"
+],
+"findings": 0,
+"hit": [],
+"hunks": 5,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "01fd4cfe2",
+"msg": "Stabilize flaky Cypress and Playwright E2E specs (#38300)",
+"file": "e2e-tests/playwright/specs/functional/channels/burn_on_read/dm_gm_flow.spec.ts",
+"kinds": [
+"added a wait/assertion",
+"better locator"
+],
+"findings": 2,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "01fd4cfe2",
+"msg": "Stabilize flaky Cypress and Playwright E2E specs (#38300)",
+"file": "e2e-tests/playwright/specs/functional/system_console/abac/policies/apostrophe_values.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 7,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "01fd4cfe2",
+"msg": "Stabilize flaky Cypress and Playwright E2E specs (#38300)",
+"file": "e2e-tests/playwright/specs/functional/system_console/single_channel_guests.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion",
+"removed networkidle",
+"retries/timeout"
+],
+"findings": 5,
+"hit": [
+"networkidle@452"
+],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "01fd4cfe2",
+"msg": "Stabilize flaky Cypress and Playwright E2E specs (#38300)",
+"file": "e2e-tests/playwright/specs/functional/system_console/system_users/user_attributes_admin_editing.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 3,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "3e8afaa06",
+"msg": "MM-69232 Enable concurrent React in E2E tests (#37037)",
+"file": "e2e-tests/playwright/specs/functional/channels/post_list/post_height.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 1,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "4eac9292c",
+"msg": "[MM-69587] Remove CustomProfileAttributes feature flag (#37389)",
+"file": "e2e-tests/playwright/specs/functional/system_console/system_users/user_attributes_admin_editing.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 3,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "4eac9292c",
+"msg": "[MM-69587] Remove CustomProfileAttributes feature flag (#37389)",
+"file": "e2e-tests/playwright/specs/functional/system_console/system_users/user_ranked_value_picker.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "10b780cb0",
+"msg": "E2E/Test: Stabilize flaky tests (#37614)",
+"file": "e2e-tests/playwright/specs/functional/channels/ai/recaps.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "25f3a75cb",
+"msg": "[MM-67163] Scheduled Recaps (#35495)",
+"file": "e2e-tests/playwright/lib/src/ui/pages/recaps.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 11,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "25f3a75cb",
+"msg": "[MM-67163] Scheduled Recaps (#35495)",
+"file": "e2e-tests/playwright/specs/functional/channels/ai/recaps.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion",
+"mocked network"
+],
+"findings": 0,
+"hit": [],
+"hunks": 16,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "2851af059",
+"msg": "Add admin-locked profile fields for email users and pre-provisioned names on invites (#374",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/invite_people_modal.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "2851af059",
+"msg": "Add admin-locked profile fields for email users and pre-provisioned names on invites (#374",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/profile_modal.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "2851af059",
+"msg": "Add admin-locked profile fields for email users and pre-provisioned names on invites (#374",
+"file": "e2e-tests/playwright/lib/src/ui/components/system_console/sections/user_management/user_detail.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "2851af059",
+"msg": "Add admin-locked profile fields for email users and pre-provisioned names on invites (#374",
+"file": "e2e-tests/playwright/lib/src/ui/pages/signup.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 1,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "51a2dbf1b",
+"msg": "E2E/Playwright: Complete Rainforest browser test migration (batch 7, 121-142) (#37453)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/channel_bookmarks_create_modal.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 5,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "51a2dbf1b",
+"msg": "E2E/Playwright: Complete Rainforest browser test migration (batch 7, 121-142) (#37453)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/profile_modal.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "51a2dbf1b",
+"msg": "E2E/Playwright: Complete Rainforest browser test migration (batch 7, 121-142) (#37453)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/search_results_panel.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "51a2dbf1b",
+"msg": "E2E/Playwright: Complete Rainforest browser test migration (batch 7, 121-142) (#37453)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/settings/display_settings.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "51a2dbf1b",
+"msg": "E2E/Playwright: Complete Rainforest browser test migration (batch 7, 121-142) (#37453)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/user_profile_popover.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "51a2dbf1b",
+"msg": "E2E/Playwright: Complete Rainforest browser test migration (batch 7, 121-142) (#37453)",
+"file": "e2e-tests/playwright/lib/src/ui/components/system_console/sections/system_attributes/system_properties.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 2,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "51a2dbf1b",
+"msg": "E2E/Playwright: Complete Rainforest browser test migration (batch 7, 121-142) (#37453)",
+"file": "e2e-tests/playwright/lib/src/ui/pages/channels.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "51a2dbf1b",
+"msg": "E2E/Playwright: Complete Rainforest browser test migration (batch 7, 121-142) (#37453)",
+"file": "e2e-tests/playwright/specs/functional/channels/channel_bookmarks/bookmark_creation.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "1c801690a",
+"msg": "Mattermost Blocks (#36338)",
+"file": "e2e-tests/playwright/lib/src/ui/components/system_console/sections/user_management/users/index.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "1c801690a",
+"msg": "Mattermost Blocks (#36338)",
+"file": "e2e-tests/playwright/lib/src/ui/components/system_console/sections/user_management/users/users_table.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 11,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "1c801690a",
+"msg": "Mattermost Blocks (#36338)",
+"file": "e2e-tests/playwright/specs/functional/plugins/demo_plugin/server/slash_commands/demo_list_files.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "41f3b2267",
+"msg": "Fix flaky E2E tests (Cypress + Playwright) (#36637)",
+"file": "e2e-tests/playwright/specs/functional/system_console/system_users/column_sort.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 2,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "80b977807",
+"msg": "Feature mm 64509 team admin abac channels (#36061)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/team_settings/team_settings_modal.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "80b977807",
+"msg": "Feature mm 64509 team admin abac channels (#36061)",
+"file": "e2e-tests/playwright/specs/functional/channels/team_settings/invite_user_to_closed_team.spec.ts",
+"kinds": [
+"added a wait/assertion",
+"removed networkidle"
+],
+"findings": 1,
+"hit": [
+"networkidle@29"
+],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "80b977807",
+"msg": "Feature mm 64509 team admin abac channels (#36061)",
+"file": "e2e-tests/playwright/specs/functional/channels/team_settings/remove_team_icon.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "80b977807",
+"msg": "Feature mm 64509 team admin abac channels (#36061)",
+"file": "e2e-tests/playwright/specs/functional/channels/team_settings/team_settings_modal.spec.ts",
+"kinds": [
+"removed networkidle"
+],
+"findings": 11,
+"hit": [
+"networkidle@29",
+"networkidle@56",
+"networkidle@97",
+"networkidle@135",
+"networkidle@175",
+"networkidle@216",
+"networkidle@254",
+"networkidle@289",
+"networkidle@347",
+"networkidle@410",
+"networkidle@467"
+],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "8f4580600",
+"msg": "MM-63588: Add e2e tests for System Console User Attributes (#35931)",
+"file": "e2e-tests/playwright/lib/src/ui/pages/system_console.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 1,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "a7930cc78",
+"msg": "fix: flaky flag-messages.spec (#35453)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/center_view.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 8,
+"hit": [
+"non-retrying-assert@184"
+],
+"hunks": 3,
+"autoFixLines": [
+158,
+166,
+174
+]
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "592408261",
+"msg": "MM-67754 - Fix ABAC E2E tests flakiness in Enterprise CI environment (#35452)",
+"file": "e2e-tests/playwright/specs/functional/system_console/abac/policies/advanced_policies.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 23,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "592408261",
+"msg": "MM-67754 - Fix ABAC E2E tests flakiness in Enterprise CI environment (#35452)",
+"file": "e2e-tests/playwright/specs/functional/system_console/abac/policy_management/edit_policies.spec.ts",
+"kinds": [
+"ADDED a hard sleep",
+"added await"
+],
+"findings": 52,
+"hit": [
+"hard-sleep@502",
+"hard-sleep@513"
+],
+"hunks": 9,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "7b5c34339",
+"msg": "E2E/Test: Migrate flaky MM-T388 to playwright (#35369)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/invite_people_modal.ts",
+"kinds": [
+"added await",
+"added a wait/assertion",
+"retries/timeout"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "7b5c34339",
+"msg": "E2E/Test: Migrate flaky MM-T388 to playwright (#35369)",
+"file": "e2e-tests/playwright/lib/src/ui/pages/channels.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "4b8ff4e6a",
+"msg": "fix: flaky MM-T5521-8 (#35385)",
+"file": "e2e-tests/playwright/lib/src/ui/components/system_console/sections/user_management/users/menus.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 1,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "4b8ff4e6a",
+"msg": "fix: flaky MM-T5521-8 (#35385)",
+"file": "e2e-tests/playwright/specs/functional/system_console/system_users/filter_popover.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "7590aff7a",
+"msg": "MM-64490 - Add ABAC system console E2E tests (#35066)",
+"file": "e2e-tests/playwright/lib/src/test_fixture.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "e499decea",
+"msg": "(test): fix flaky and migrate to playwright (#35156)",
+"file": "e2e-tests/playwright/specs/functional/channels/edit_file_attachments/edit_file_attachment.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "d7aebb555",
+"msg": "fix flaky notifications tests and migrated to playwright (#34449)",
+"file": "e2e-tests/playwright/lib/src/ui/pages/system_console.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 1,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "535d93ee9",
+"msg": "MM-45255 Update web app to React 18 (#33858)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/message_priority.ts",
+"kinds": [
+"better locator"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "df1c2920d",
+"msg": "MM-65126: Allow admins to change CPA values for users from the system console (#33984)",
+"file": "e2e-tests/playwright/specs/functional/channels/custom_profile_attributes/helpers.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 2,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "b78407421",
+"msg": "Fix Flaky test failing on prod and in master branch (#31407)",
+"file": "e2e-tests/playwright/lib/src/ui/pages/threads.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "d631974e8",
+"msg": "MM-63820 chore(e2e): update dependencies and docs (#30807)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/center_view.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "d631974e8",
+"msg": "MM-63820 chore(e2e): update dependencies and docs (#30807)",
+"file": "e2e-tests/playwright/lib/src/ui/components/channels/sidebar_right.ts",
+"kinds": [
+"added await"
+],
+"findings": 1,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "d631974e8",
+"msg": "MM-63820 chore(e2e): update dependencies and docs (#30807)",
+"file": "e2e-tests/playwright/lib/src/ui/pages/channels.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "d631974e8",
+"msg": "MM-63820 chore(e2e): update dependencies and docs (#30807)",
+"file": "e2e-tests/playwright/specs/accessibility/channels/intro_channel.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 8,
+"hit": [],
+"hunks": 2,
+"autoFixLines": [
+116,
+129,
+132,
+136,
+140,
+144,
+148,
+152
+]
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "d631974e8",
+"msg": "MM-63820 chore(e2e): update dependencies and docs (#30807)",
+"file": "e2e-tests/playwright/specs/functional/channels/custom_profile_attributes/custom_attributes.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 9,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "d631974e8",
+"msg": "MM-63820 chore(e2e): update dependencies and docs (#30807)",
+"file": "e2e-tests/playwright/specs/functional/channels/custom_profile_attributes/helpers.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 2,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "d631974e8",
+"msg": "MM-63820 chore(e2e): update dependencies and docs (#30807)",
+"file": "e2e-tests/playwright/specs/functional/channels/custom_profile_attributes/user_settings.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "d631974e8",
+"msg": "MM-63820 chore(e2e): update dependencies and docs (#30807)",
+"file": "e2e-tests/playwright/specs/functional/channels/edit_file_attachments/edit_file_attachment.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 9,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "d631974e8",
+"msg": "MM-63820 chore(e2e): update dependencies and docs (#30807)",
+"file": "e2e-tests/playwright/specs/functional/channels/scheduled_drafts/create_scheduled_draft.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "7999239cc",
+"msg": "Add system console settings for mobile security (#30456)",
+"file": "e2e-tests/playwright/support/ui/pages/system_console.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 1,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "mattermost/mattermost",
+"sha": "c951a9cfa",
+"msg": "Thread reply edit file handling bug fix (#30470)",
+"file": "e2e-tests/playwright/support/ui/components/channels/post_create.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "cf63aa545",
+"msg": "ci(docs): trace docs workflow failures to the commits that introduced them (#54444)",
+"file": "e2e/docs/playwright.config.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "cf63aa545",
+"msg": "ci(docs): trace docs workflow failures to the commits that introduced them (#54444)",
+"file": "e2e/docs/utils/axe-helpers.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 6,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "c44da4032",
+"msg": "Refactor flaky table-editor e2e tests (#53659)",
+"file": "e2e/studio/features/table-editor-sensitive-data.spec.ts",
+"kinds": [
+"removed hard sleep",
+"added a wait/assertion",
+"retries/timeout"
+],
+"findings": 1,
+"hit": [
+"hard-sleep@141"
+],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "c44da4032",
+"msg": "Refactor flaky table-editor e2e tests (#53659)",
+"file": "e2e/studio/features/table-editor-views.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 2,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "c44da4032",
+"msg": "Refactor flaky table-editor e2e tests (#53659)",
+"file": "e2e/studio/features/table-editor.spec.ts",
+"kinds": [
+"removed hard sleep",
+"added await",
+"added a wait/assertion"
+],
+"findings": 18,
+"hit": [
+"missing-await@40",
+"non-retrying-assert@415",
+"non-retrying-assert@416",
+"non-retrying-assert@417",
+"hard-sleep@512",
+"hard-sleep@665",
+"non-retrying-assert@666",
+"non-retrying-assert@667",
+"non-retrying-assert@668",
+"hard-sleep@806",
+"hard-sleep@812",
+"hard-sleep@825",
+"hard-sleep@831",
+"hard-sleep@855",
+"hard-sleep@861"
+],
+"hunks": 24,
+"autoFixLines": [
+40
+]
+},
+{
+"repo": "supabase/supabase",
+"sha": "2db6fbf41",
+"msg": "test(studio): add e2e coverage for the storage move picker (#50460)",
+"file": "e2e/studio/utils/storage-helpers.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 2,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "e66d8eb09",
+"msg": "chore(deps): bump Supabase CLI to ^2.114.0 (speculative: Selfhosted Studio E2E `Start supa",
+"file": "e2e/studio/features/wrappers.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 1,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "8f5ba52e2",
+"msg": "fix(e2e): avoid response-listener race in SQL editor flaky test (#47698)",
+"file": "e2e/studio/features/sql-editor.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 9,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "2fdb59a90",
+"msg": "test(e2e/studio): drop racy post-action waits in database specs (from #46424) (#47106)",
+"file": "e2e/studio/features/database.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 6,
+"hit": [],
+"hunks": 7,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "ba00a311d",
+"msg": "test(studio): harden flaky E2E specs (extracted from #46424) (#47077)",
+"file": "e2e/studio/features/database-webhooks.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "ba00a311d",
+"msg": "test(studio): harden flaky E2E specs (extracted from #46424) (#47077)",
+"file": "e2e/studio/features/database.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 6,
+"hit": [],
+"hunks": 9,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "ba00a311d",
+"msg": "test(studio): harden flaky E2E specs (extracted from #46424) (#47077)",
+"file": "e2e/studio/features/queue-integration.spec.ts",
+"kinds": [
+"added a wait/assertion",
+"retries/timeout"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "ba00a311d",
+"msg": "test(studio): harden flaky E2E specs (extracted from #46424) (#47077)",
+"file": "e2e/studio/features/realtime-inspector.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "7414802e5",
+"msg": "test(studio): unflake schema visualizer Copy as SQL assertion (#46863)",
+"file": "e2e/studio/features/database.spec.ts",
+"kinds": [
+"added a wait/assertion",
+"retries/timeout"
+],
+"findings": 6,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "ac59de1f9",
+"msg": "chore: e2e tests reliability (#46496)",
+"file": "e2e/studio/features/cron-jobs.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 1,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "ac59de1f9",
+"msg": "chore: e2e tests reliability (#46496)",
+"file": "e2e/studio/features/database.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 6,
+"hit": [],
+"hunks": 18,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "ac59de1f9",
+"msg": "chore: e2e tests reliability (#46496)",
+"file": "e2e/studio/features/realtime-inspector.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "ac59de1f9",
+"msg": "chore: e2e tests reliability (#46496)",
+"file": "e2e/studio/features/rls-policies.spec.ts",
+"kinds": [
+"removed hard sleep"
+],
+"findings": 9,
+"hit": [
+"hard-sleep@29",
+"hard-sleep@33",
+"hard-sleep@47"
+],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "ac59de1f9",
+"msg": "chore: e2e tests reliability (#46496)",
+"file": "e2e/studio/utils/test.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "5950b6ca0",
+"msg": "test(e2e/studio): stabilize flaky and TZ/OS-sensitive specs (#46039)",
+"file": "e2e/studio/features/_global.setup.ts",
+"kinds": [
+"added await",
+"removed force"
+],
+"findings": 0,
+"hit": [],
+"hunks": 6,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "5950b6ca0",
+"msg": "test(e2e/studio): stabilize flaky and TZ/OS-sensitive specs (#46039)",
+"file": "e2e/studio/features/filter-bar.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 1,
+"hit": [],
+"hunks": 20,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "5950b6ca0",
+"msg": "test(e2e/studio): stabilize flaky and TZ/OS-sensitive specs (#46039)",
+"file": "e2e/studio/features/queue-table-operations.spec.ts",
+"kinds": [
+"removed networkidle"
+],
+"findings": 1,
+"hit": [
+"networkidle@31"
+],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "5950b6ca0",
+"msg": "test(e2e/studio): stabilize flaky and TZ/OS-sensitive specs (#46039)",
+"file": "e2e/studio/features/sql-editor.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 9,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "5950b6ca0",
+"msg": "test(e2e/studio): stabilize flaky and TZ/OS-sensitive specs (#46039)",
+"file": "e2e/studio/features/table-editor.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 18,
+"hit": [],
+"hunks": 4,
+"autoFixLines": [
+40
+]
+},
+{
+"repo": "supabase/supabase",
+"sha": "5950b6ca0",
+"msg": "test(e2e/studio): stabilize flaky and TZ/OS-sensitive specs (#46039)",
+"file": "e2e/studio/utils/storage-helpers.ts",
+"kinds": [
+"added a wait/assertion",
+"retries/timeout"
+],
+"findings": 2,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "43e793f5a",
+"msg": "chore: fix e2e flakyness (#43739)",
+"file": "e2e/studio/playwright.config.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "950c26dcb",
+"msg": "chore - make database e2e tests run in parallel and more stable (#43569)",
+"file": "e2e/studio/features/database.spec.ts",
+"kinds": [
+"removed hard sleep",
+"added await",
+"added a wait/assertion",
+"removed networkidle"
+],
+"findings": 24,
+"hit": [
+"hard-sleep@69",
+"hard-sleep@75",
+"non-retrying-assert@76",
+"hard-sleep@297",
+"missing-await@474",
+"missing-await@475",
+"missing-await@537",
+"missing-await@538",
+"missing-await@540",
+"missing-await@546",
+"missing-await@547",
+"hard-sleep@556",
+"non-retrying-assert@557",
+"hard-sleep@600",
+"non-retrying-assert@601",
+"hard-sleep@717",
+"networkidle@772",
+"hard-sleep@789",
+"networkidle@799",
+"hard-sleep@825",
+"non-retrying-assert@826",
+"missing-await@851"
+],
+"hunks": 48,
+"autoFixLines": [
+474,
+475,
+537,
+538,
+540,
+546,
+547,
+851
+]
+},
+{
+"repo": "supabase/supabase",
+"sha": "bab4e8db6",
+"msg": "chore - allow cron jobs e2e tests to run in parallel and make them stable (#43566)",
+"file": "e2e/studio/features/cron-jobs.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion",
+"better locator",
+"removed networkidle",
+"retries/timeout",
+"mocked network"
+],
+"findings": 1,
+"hit": [
+"networkidle@223"
+],
+"hunks": 50,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "d004d13e3",
+"msg": "chore - stabilize and make e2e tests faster - part 2 (#43560)",
+"file": "e2e/studio/features/api-access-toggle.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 7,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "d004d13e3",
+"msg": "chore - stabilize and make e2e tests faster - part 2 (#43560)",
+"file": "e2e/studio/features/queue-table-operations.spec.ts",
+"kinds": [
+"added await"
+],
+"findings": 1,
+"hit": [],
+"hunks": 24,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "d004d13e3",
+"msg": "chore - stabilize and make e2e tests faster - part 2 (#43560)",
+"file": "e2e/studio/features/realtime-inspector.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion"
+],
+"findings": 1,
+"hit": [],
+"hunks": 10,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "d004d13e3",
+"msg": "chore - stabilize and make e2e tests faster - part 2 (#43560)",
+"file": "e2e/studio/features/rls-policies.spec.ts",
+"kinds": [
+"removed hard sleep",
+"added await",
+"better locator",
+"removed force"
+],
+"findings": 12,
+"hit": [
+"hard-sleep@17",
+"hard-sleep@40",
+"force-click@49"
+],
+"hunks": 21,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "13bfc4502",
+"msg": "chore: e2e general improvements (#43547)",
+"file": "e2e/studio/features/_global.setup.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "13bfc4502",
+"msg": "chore: e2e general improvements (#43547)",
+"file": "e2e/studio/features/table-editor.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion",
+"better locator",
+"removed networkidle",
+"removed force",
+"retries/timeout"
+],
+"findings": 33,
+"hit": [
+"force-click@55",
+"missing-await@154",
+"non-retrying-assert@602",
+"force-click@888",
+"force-click@1007"
+],
+"hunks": 57,
+"autoFixLines": [
+154
+]
+},
+{
+"repo": "supabase/supabase",
+"sha": "13bfc4502",
+"msg": "chore: e2e general improvements (#43547)",
+"file": "e2e/studio/playwright.config.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "13bfc4502",
+"msg": "chore: e2e general improvements (#43547)",
+"file": "e2e/studio/utils/test.ts",
+"kinds": [
+"added await"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "571e0603c",
+"msg": "fix: E2E tests that are flaky due banner (#43062)",
+"file": "e2e/studio/features/table-editor.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion",
+"retries/timeout"
+],
+"findings": 31,
+"hit": [
+"hard-sleep@184"
+],
+"hunks": 35,
+"autoFixLines": [
+148
+]
+},
+{
+"repo": "supabase/supabase",
+"sha": "571e0603c",
+"msg": "fix: E2E tests that are flaky due banner (#43062)",
+"file": "e2e/studio/utils/test.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "5c685cceb",
+"msg": "Fix flaky auth test (#41287)",
+"file": "e2e/studio/utils/auth-helpers.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "913371ca3",
+"msg": "fix: remove flakiness with launch options and default timeouts (#41245)",
+"file": "e2e/studio/features/logs.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "913371ca3",
+"msg": "fix: remove flakiness with launch options and default timeouts (#41245)",
+"file": "e2e/studio/features/storage.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "913371ca3",
+"msg": "fix: remove flakiness with launch options and default timeouts (#41245)",
+"file": "e2e/studio/features/table-editor.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 31,
+"hit": [
+"hard-sleep@498"
+],
+"hunks": 18,
+"autoFixLines": [
+146
+]
+},
+{
+"repo": "supabase/supabase",
+"sha": "913371ca3",
+"msg": "fix: remove flakiness with launch options and default timeouts (#41245)",
+"file": "e2e/studio/playwright.config.ts",
+"kinds": [
+"retries/timeout"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "913371ca3",
+"msg": "fix: remove flakiness with launch options and default timeouts (#41245)",
+"file": "e2e/studio/utils/storage-helpers.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 3,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "044a57555",
+"msg": "test: parallelize table editor tests (#40404)",
+"file": "e2e/studio/features/_global.setup.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 4,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "044a57555",
+"msg": "test: parallelize table editor tests (#40404)",
+"file": "e2e/studio/features/database.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 25,
+"hit": [],
+"hunks": 6,
+"autoFixLines": [
+420,
+421,
+474,
+475,
+477,
+482,
+483,
+772
+]
+},
+{
+"repo": "supabase/supabase",
+"sha": "044a57555",
+"msg": "test: parallelize table editor tests (#40404)",
+"file": "e2e/studio/features/sql-editor.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 15,
+"hit": [],
+"hunks": 6,
+"autoFixLines": [
+148,
+149
+]
+},
+{
+"repo": "supabase/supabase",
+"sha": "044a57555",
+"msg": "test: parallelize table editor tests (#40404)",
+"file": "e2e/studio/features/table-editor.spec.ts",
+"kinds": [
+"added await",
+"added a wait/assertion",
+"retries/timeout"
+],
+"findings": 24,
+"hit": [],
+"hunks": 16,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "044a57555",
+"msg": "test: parallelize table editor tests (#40404)",
+"file": "e2e/studio/playwright.config.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 3,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "044a57555",
+"msg": "test: parallelize table editor tests (#40404)",
+"file": "e2e/studio/utils/test.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 2,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "e08d1f756",
+"msg": "test: fix flaky table editor tests (#40323)",
+"file": "e2e/studio/features/table-editor.spec.ts",
+"kinds": [
+"removed hard sleep",
+"added await",
+"added a wait/assertion",
+"removed force",
+"retries/timeout"
+],
+"findings": 25,
+"hit": [
+"force-click@50",
+"force-click@74",
+"hard-sleep@456"
+],
+"hunks": 41,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "25abebc32",
+"msg": "a new hope (#38893)",
+"file": "e2e/studio/features/_global.setup.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 4,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "25abebc32",
+"msg": "a new hope (#38893)",
+"file": "e2e/studio/features/database.spec.ts",
+"kinds": [
+"ADDED a hard sleep",
+"added await",
+"added a wait/assertion"
+],
+"findings": 27,
+"hit": [
+"hard-sleep@445",
+"missing-await@596",
+"missing-await@597",
+"missing-await@599",
+"missing-await@604",
+"missing-await@605",
+"non-retrying-assert@721"
+],
+"hunks": 29,
+"autoFixLines": [
+391,
+392,
+446,
+447,
+449,
+454,
+455,
+596,
+597,
+599,
+604,
+605,
+734
+]
+},
+{
+"repo": "supabase/supabase",
+"sha": "25abebc32",
+"msg": "a new hope (#38893)",
+"file": "e2e/studio/features/home.spec.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "25abebc32",
+"msg": "a new hope (#38893)",
+"file": "e2e/studio/features/table-editor.spec.ts",
+"kinds": [
+"ADDED a hard sleep",
+"added await",
+"added a wait/assertion",
+"removed networkidle"
+],
+"findings": 17,
+"hit": [
+"networkidle@82",
+"hard-sleep@421",
+"non-retrying-assert@422",
+"non-retrying-assert@423",
+"non-retrying-assert@424",
+"hard-sleep@434"
+],
+"hunks": 31,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "25abebc32",
+"msg": "a new hope (#38893)",
+"file": "e2e/studio/playwright.config.ts",
+"kinds": [
+"retries/timeout"
+],
+"findings": 0,
+"hit": [],
+"hunks": 5,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "25abebc32",
+"msg": "a new hope (#38893)",
+"file": "e2e/studio/utils/test.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "25abebc32",
+"msg": "a new hope (#38893)",
+"file": "e2e/studio/utils/wait-for-response.ts",
+"kinds": [
+"ADDED a hard sleep",
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 5,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "30afd85f6",
+"msg": "chore: minor fix to reduce flakiness of database playwright tests (#37709)",
+"file": "e2e/studio/features/database.spec.ts",
+"kinds": [
+"ADDED a hard sleep",
+"added a wait/assertion"
+],
+"findings": 28,
+"hit": [
+"hard-sleep@70",
+"hard-sleep@83",
+"hard-sleep@100",
+"missing-await@448"
+],
+"hunks": 44,
+"autoFixLines": [
+394,
+395,
+448,
+449,
+451,
+456,
+457,
+598,
+599,
+601,
+606,
+607,
+736
+]
+},
+{
+"repo": "supabase/supabase",
+"sha": "30afd85f6",
+"msg": "chore: minor fix to reduce flakiness of database playwright tests (#37709)",
+"file": "e2e/studio/utils/wait-for-response.ts",
+"kinds": [
+"added a wait/assertion"
+],
+"findings": 0,
+"hit": [],
+"hunks": 4,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "55c3fdb49",
+"msg": "E2E Testing Setup Consolidation (#35080)",
+"file": "tests/studio-tests/tests/common-functionality/home.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "55c3fdb49",
+"msg": "E2E Testing Setup Consolidation (#35080)",
+"file": "tests/studio-tests/tests/common-functionality/logs.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 1,
+"hit": [
+"non-retrying-assert@99"
+],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "55c3fdb49",
+"msg": "E2E Testing Setup Consolidation (#35080)",
+"file": "tests/studio-tests/tests/common-functionality/table-editor.spec.ts",
+"kinds": [
+"removed force"
+],
+"findings": 1,
+"hit": [
+"force-click@42"
+],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "55c3fdb49",
+"msg": "E2E Testing Setup Consolidation (#35080)",
+"file": "tests/studio-tests/tests/production-functionality/example.spec.ts",
+"kinds": [
+"other (logic/data)"
+],
+"findings": 0,
+"hit": [],
+"hunks": 1,
+"autoFixLines": []
+},
+{
+"repo": "supabase/supabase",
+"sha": "5847ad54c",
+"msg": "fix: Test the playwright tests in Github actions (#26799)",
+"file": "playwright-tests/tests/snapshot/spec/table-editor.spec.ts",
+"kinds": [
+"removed hard sleep",
+"added a wait/assertion",
+"better locator",
+"retries/timeout"
+],
+"findings": 4,
+"hit": [
+"hard-sleep@10",
+"brittle-locator@11",
+"brittle-locator@12",
+"hard-sleep@18"
+],
+"hunks": 10,
+"autoFixLines": []
+}
+]
+}

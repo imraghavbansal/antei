@@ -6,6 +6,17 @@ A flaky test passes on retry, so CI stays green while the bug ships. antei finds
 
 ![flake proof report](docs/sample-flake-proof.png)
 
+## Try it in your repo
+
+```bash
+npm i -D @nancys6549/antei
+npx antei init        # what's likely flaky, the riskiest files and the next command
+```
+
+Measured on Cal.com's open-source repo (64 spec files): install 0.7 s, `init` 0.6 s, no browser, nothing uploaded.
+
+**Where antei fits:** tools like Currents, Trunk, Datadog and BuildPulse watch your CI runs over time; antei works from the code and from targeted runs, before there's any history, and doesn't do suite-wide history or dashboards. Side-by-side, with links to their own docs: [docs/competitors.md](docs/competitors.md). Paid help with a fixed scope: [docs/pilot.md](docs/pilot.md).
+
 ## Measured on the demo project
 
 `examples/demo` is a real Playwright project whose orders come from an API that answers in 200 to 1400 ms, and a test written the way many are: `waitForTimeout(800)`, then read the text.
@@ -22,10 +33,11 @@ The scan found all three causes in milliseconds without launching a browser: the
 
 We took **349 commits where maintainers of 11 open-source projects fixed flaky Playwright tests** (Gutenberg, WooCommerce, Cal.diy, Documenso, n8n, Element and others) and ran antei on each test as it was *before* the fix. Full method, every miss and a rerun script: [docs/benchmark.md](docs/benchmark.md).
 
-- When the fix was in the test code (sleeps, `networkidle`, `force`, missing `await`, read-once assertions), antei flagged the line the maintainers changed in **52 of 56** cases. For missing `await`, `antei fix` wrote **the same line the maintainers wrote, 6 of 6**.
-- Across all 775 changes it flagged **10%**, because most real fixes change test logic or data, which no scanner can judge. That's what `race`, `replay` and `verify` are for.
+- **On 5 repos it was never tuned on** (Supabase, Grafana, Mattermost, Appsmith, Directus; scanner frozen before the run): when the fix was in the test code (sleeps, `networkidle`, `force`, missing `await`, read-once assertions), antei flagged the line the maintainers changed in **38 of 44 (86%)**. On the 11 repos the rules were tuned on: 51 of 53. Expect the lower number on new code.
+- For missing `await`, `antei fix` wrote **the same line the maintainers wrote** in 6 of 6 tuning cases and 5 of 7 held-out ones.
+- Across all real flaky fixes it flagged **10% (tuning) and 14% (held-out)**, because most real fixes change test logic or data, which no scanner can judge. That's what `race`, `replay` and `verify` are for.
 - In 14 hand-checked cases: **8 found (2 partly), 4 missed, 2 over-counted by the script.**
-- Scan speed on those 335,833 lines: **2.2 ms per file**.
+- Speed: **median 1.5 ms per file (p95 8.5 ms)**; a whole repo's tests in about a second and under 170 MB.
 - False positives: a random sample of 30 findings in today's code, checked by hand: **30 of 30** were the pattern claimed.
 
 ## Shadow mode: burn in checkout tests without placing real orders
@@ -61,6 +73,56 @@ npx antei verify tests/orders.spec.ts --stress        # or --stress 3000 for a s
 
 On the demo: 5/10 normally, **0/10 under stress** before the fix, **10/10 under stress** after it.
 
+Stress finds tests that break when the **server is slow**, as on the demo. On 4 real flaky tests (3 in [tldraw](docs/real-app-tldraw.md), 1 in [Immich](docs/real-app-immich.md)) it reproduced the original failure **no more often than plain reruns** with retries off; none of the differences were significant. On Immich it also ran 3–4× slower and made 3 other tests fail without a confirmed cause. **Start with plain reruns** (`antei verify`), at 1 worker and at your CI's worker count (`--workers 4`): real flakes in those cases showed up only with 1 worker (2 cases) or only in parallel (1 case). Use `--stress` when a test depends on how fast API calls answer, and treat a failure that appears only under stress as a lead, not proof.
+
+If your fixtures override Playwright's `page` (for example one page reused across tests), arm it yourself:
+
+```ts
+import { armPage } from "@nancys6549/antei/test";
+
+page: async ({ workerPage }, use, testInfo) => {
+  const disarm = await armPage(workerPage, testInfo);
+  await use(workerPage);
+  await disarm();
+},
+```
+
+## Optional: AI fixes, proven and reviewed before they're kept
+
+`antei fix <spec> --ai` asks an LLM to fix a flaky test, and treats the answer as a suggestion to test, not a fix:
+
+```
+ANTHROPIC_API_KEY=... npx antei fix tests/orders.spec.ts --ai      # or OPENAI_API_KEY
+
+burn-in before: 10x, retries off, API calls slowed up to 1500 ms...   1/10 passed
+attempt 1/3: rejected without running: it adds or lengthens a sleep: await page.waitForTimeout(3000);
+attempt 2/3: safe to try; burn-in...                                   0/10 passed  (original restored)
+attempt 3/3: safe to try; burn-in...                                   10/10 passed
+  confirming on 10 fresh runs under the same conditions...             10/10  ->  SUPPORTED
+SUPPORTED 1/10 → 10/10: an improvement this large happens by chance less than 0.1% of the time.
+With 0 failures in 10 runs, the failure rate is likely below 26%, not zero.
+proposed fix saved to .antei/proposed/orders.spec.ts for review.
+cost: 3 attempt(s), 1739 tokens, 1.3 min of test runs
+```
+
+1. **antei's own safe fix goes first.** If adding missing `await`s is enough, no AI is called.
+2. **Unsafe answers are rejected before running**: removed or renamed tests, fewer assertions, new or longer sleeps, `skip`/`fixme`/retries, raised timeouts, code that doesn't parse, or more antei findings than before. Those are the ways a "fix" turns a test green without making it correct.
+3. **Selection, then fresh confirmation.** A candidate must pass every run of a stressed burn-in, then a separate set of fresh runs under the same conditions decides the verdict, because the run that picked it is biased in its favour.
+4. **You approve.** The fix and its diff are saved in `.antei/proposed/`. Nothing changes in your test unless you rerun with `--apply`, and even then only with a SUPPORTED verdict. The original is kept in `.antei/backup/`.
+5. **Measured over time:** every attempt is logged to `.antei/ai-fix-log.jsonl` (verdict, applied or not, tokens, test minutes), so accepted fixes, regressions and cost per accepted fix can be counted.
+
+Your key stays on your machine; antei sends the test file, its findings and its error messages to the provider you choose (`ANTEI_AI_MODEL` picks the model). The run above uses three prepared answers on the demo to show each check working. **How good real models are at this hasn't been measured yet.**
+
+## Verdicts, not "fixed"
+
+`verify` groups failures by error signature (the error, the locator, and what was received). In all 3 tldraw cases, failures with other causes were mixed in with the documented flake, and in one case they kept failing after the maintainers' real fix. If the after run fails in a way the before run didn't, antei says so, so you don't credit or blame a fix for a different problem. Before and after runs with different `--workers` counts get INCONCLUSIVE.
+
+Every before/after comparison ends in **SUPPORTED**, **INCONCLUSIVE** or **REJECTED**, with sample sizes and an uncertainty range:
+
+- SUPPORTED: the fixed test did better than chance would explain (one-sided Fisher exact test, p < 0.05) and had no failures. antei still says how high the failure rate could be: 0 failures in 10 runs means "likely below 26%", not zero.
+- INCONCLUSIVE: too few runs to tell (8/10 → 10/10 is p = 0.24; antei says how many runs would settle it), the original never failed, or the two runs weren't under the same conditions (stress, shadow, replay).
+- REJECTED: no better than the original.
+
 ## Race mode: find which API answer arriving first breaks the test
 
 Some flaky tests fail only when two responses come back in an unlucky order, like the cart loading before the user's currency. Reruns almost never catch that. `antei race` holds every API response and releases them in orders it picks, then shrinks the failure down to one sentence:
@@ -90,7 +152,7 @@ npx antei verify tests/pricing.spec.ts --replay
 npx antei replay check        # in CI: fails if any recording still contains a secret
 ```
 
-On the demo pricing page (its rates API returns 503 about 30% of the time): **6/10 runs passed live, 10/10 with replay, and 3.7x faster** (27.6 s → 7.5 s). The recording keeps the data the test needs (`"inr": 83.5`) and has `[REDACTED]` where the key, token and email were.
+On the demo pricing page (its rates API returns 503 about 30% of the time): **6/10 runs passed live, 10/10 with replay** (p = 0.04 with 10 runs each, so only just past chance), **and 3.7x faster** (27.6 s → 7.5 s). The recording keeps the data the test needs (`"inr": 83.5`) and has `[REDACTED]` where the key, token and email were.
 
 ## Prove it: one strict gate for the PR
 
@@ -126,7 +188,7 @@ Run on the Playwright suites of Documenso, Cal.com, Novu, Formbricks, Twenty, Im
 ```bash
 npm i -D @nancys6549/antei     # then every command below is just `npx antei ...`
 npx antei init                 # detect your setup, scan, print a scorecard and the next command
-npx antei scan tests/          # sub-second static scan, no browser   (--json for CI)
+npx antei scan tests/          # sub-second static scan, no browser   (--json for CI, --experimental for unproven rules)
 npx antei fix tests/           # see fixes as a diff
 npx antei fix tests/ --apply   # write only the provably safe ones
 npx antei verify tests/cart.spec.ts            # run it 10x, retries off: saved as "before"
@@ -138,6 +200,7 @@ npx antei race tests/cart.spec.ts              # find the API response order tha
 npx antei replay record tests/pricing.spec.ts  # record APIs once, secrets scrubbed
 npx antei verify tests/pricing.spec.ts --replay
 npx antei prove tests/cart.spec.ts             # burn-in + race hunt + signed receipt
+npx antei fix tests/orders.spec.ts --ai        # LLM proposes a fix; kept only if it passes every run
 npx antei verify tests/checkout.spec.ts --shadow   # same, but risky requests are faked (see below)
 npx antei verify tests/orders.spec.ts --stress     # slow every API call to expose timing races
 npx antei quarantine add "test title" --reason "..." --days 14
@@ -210,7 +273,7 @@ Runs are saved in `.antei/before.json` and `.antei/after.json`; `antei report` t
 
 ```bash
 npm install
-npm test        # builds, then 30 unit tests (scanner, fixer, classifier, report, PR check, quarantine, race, redaction, proof)
+npm test        # builds, then 48 unit tests (scanner, fixer, classifier, report, PR check, quarantine, race, redaction, proof, ESLint, AI-fix guard, statistics)
 ```
 
 End to end on the demo: `npm run build`, then `cd examples/demo && npm install --install-links && npx playwright install chromium && cd ../..`, then `node dist/cli.js verify examples/demo/tests/orders.spec.ts` (flaky test) `--stress` to expose it faster, or `node dist/cli.js verify examples/demo/tests/checkout.spec.ts --shadow` (shadow mode). `--install-links` copies antei into the demo instead of linking it, so Playwright isn't loaded twice.

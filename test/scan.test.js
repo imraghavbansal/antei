@@ -159,3 +159,56 @@ test("a stale value asserted inside toPass() or a loop is still flagged", () => 
 });`;
   assert.deepStrictEqual(scanSource(code).filter((x) => x.rule === "non-retrying-assert").map((x) => x.line), [2]);
 });
+
+test("hand-rolled sleeps (experimental) and un-awaited page.close() are flagged; other setTimeouts are not", () => {
+  process.env.ANTEI_EXPERIMENTAL = "1";
+  const { scanSource } = require("../dist/scan");
+  const code = `test("x", async ({ page }) => {
+  await new Promise((r) => setTimeout(r, 2000));
+  await new Promise((r) => setTimeout(() => r(compute()), 10));
+  page.close();
+  const t = setTimeout(cb, 100);
+  await new Promise((r) => setTimeout(r, 500));
+  await expect(spy).not.toHaveBeenCalled();
+});`;
+  const f = scanSource(code);
+  assert.deepStrictEqual(f.filter((x) => x.rule === "hard-sleep" && !x.intentional).map((x) => x.line), [2]);
+  assert.deepStrictEqual(f.filter((x) => x.rule === "hard-sleep" && x.intentional).map((x) => x.line), [6]);
+  assert.deepStrictEqual(f.filter((x) => x.rule === "missing-await").map((x) => x.line), [4]);
+});
+
+test("a sleep that delays a mocked response, or waits for a computed time, is deliberate", () => {
+  process.env.ANTEI_EXPERIMENTAL = "1";
+  const { scanSource } = require("../dist/scan");
+  const code = `test("x", async ({ page }) => {
+  await page.route("**/api", async (route) => {
+    await new Promise((r) => setTimeout(r, 800));
+    await route.continue();
+  });
+  await new Promise((r) => setTimeout(r, msLeft + 100));
+});`;
+  assert.deepStrictEqual(scanSource(code).filter((x) => x.rule === "hard-sleep" && !x.intentional), []);
+});
+
+test("experimental rules are off by default", () => {
+  delete process.env.ANTEI_EXPERIMENTAL;
+  const { scanSource } = require("../dist/scan");
+  assert.deepStrictEqual(scanSource(`test("x", async () => { await new Promise((r) => setTimeout(r, 2000)); });`), []);
+});
+
+test("an action started on purpose and then observed is not a missing await", () => {
+  const { scanSource } = require("../dist/scan");
+  const { fixSource } = require("../dist/fix");
+  const code = `test("x", async ({ page }) => {
+  // Intentionally pass a URL that will not load
+  page.goto("/broken");
+  const url = await new Promise((r) => page.on("requestfailed", (q) => r(q.url())));
+  page.click("#a");
+  const req = page.waitForRequest("**/api");
+  page.click("#b");
+  await req;
+});`;
+  const f = scanSource(code).filter((x) => x.rule === "missing-await");
+  assert.deepStrictEqual(f.filter((x) => !x.intentional).map((x) => x.line), [5, 7]);
+  assert.ok(!fixSource(code).fixed.includes('await page.goto("/broken")'));
+});

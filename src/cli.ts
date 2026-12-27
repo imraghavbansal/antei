@@ -15,14 +15,24 @@ import { shortKey } from "./race/key";
 import { spawnSync } from "child_process";
 import { findLeaks } from "./replay/redact";
 import * as os from "os";
+import { aiFix, providerFromEnv } from "./aifix";
+import { verdict as statVerdict, verdictLine, failureUpperBound } from "./stats";
+import { conditionsOf, signatures } from "./verify";
 import { checkProof, makeProof, proofMarkdown, sha256, type Proof } from "./proof";
 
 const HELP = `antei: find, fix and prove flaky Playwright tests
 
   antei init [dir]                   detect your Playwright setup, scan, print a scorecard
-  antei scan [dir] [--json]          sub-second static scan, no browser
+  antei scan [dir] [--json] [--experimental]
+                                     sub-second static scan, no browser; --experimental adds rules that
+                                     haven't passed evaluation yet (hand-rolled Promise sleeps)
   antei fix [dir] [--apply]          show safe fixes as a diff; --apply writes only provably safe ones
-  antei verify <spec...> [--repeat 10] [--label before|after] [--project name] [--shadow] [--stress [ms]]
+  antei fix <spec> --ai [--repeat 10] [--tries 3] [--apply] [--model name]
+                                     optional: an LLM proposes a fix (your ANTHROPIC_API_KEY or OPENAI_API_KEY).
+                                     antei tries its own safe fix first, rejects unsafe AI fixes (removed
+                                     tests, new sleeps, retries, skips), confirms on fresh runs and saves
+                                     the fix for review; --apply writes it only if the verdict is SUPPORTED
+  antei verify <spec...> [--repeat 10] [--workers 1] [--label before|after] [--project name] [--shadow] [--stress [ms]]
                                      run just these specs N times with retries off and save the result
                                      --shadow: fake risky requests (checkout, payment, delete, send...)
                                      so tests can hit real staging with nothing real happening
@@ -58,6 +68,7 @@ const HELP = `antei: find, fix and prove flaky Playwright tests
 `;
 
 const argv = process.argv.slice(2);
+if (argv.includes("--experimental")) process.env.ANTEI_EXPERIMENTAL = "1";
 const cmd = argv[0];
 const flag = (name: string) => argv.includes(`--${name}`);
 const opt = (name: string, def?: string) => {
@@ -67,7 +78,7 @@ const opt = (name: string, def?: string) => {
 const positional = (() => {
   const out: string[] = [];
   for (let i = 1; i < argv.length; i++) {
-    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project", "base", "fail-on", "reason", "owner", "days", "budget", "workers", "seed", "tries"].includes(argv[i].slice(2))) i++; continue; }
+    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project", "base", "fail-on", "reason", "owner", "days", "budget", "workers", "seed", "tries", "model"].includes(argv[i].slice(2))) i++; continue; }
     if (argv[i] === "-g") { i++; continue; }
     out.push(argv[i]);
   }
@@ -77,7 +88,7 @@ const positional = (() => {
 const c = { red: "\x1b[31m", yel: "\x1b[33m", grn: "\x1b[32m", dim: "\x1b[2m", b: "\x1b[1m", r: "\x1b[0m" };
 const sevColor = { high: c.red, medium: c.yel, low: c.dim };
 
-function doScan(dir: string, json: boolean) {
+function doScan(dir: string, json: boolean, brief = false) {
   if (!fs.existsSync(dir)) { console.error(`antei: not found: ${dir}`); process.exit(2); }
   const specs = findSpecs(dir);
   const config = findConfig(fs.statSync(dir).isFile() ? path.dirname(dir) : dir);
@@ -85,15 +96,23 @@ function doScan(dir: string, json: boolean) {
   const res = scanFiles(specs, configs);
   if (json) { console.log(JSON.stringify({ ...res, config: res.config, configFile: config }, null, 2)); return res; }
   const all = [...res.files.flatMap((f) => f.findings), ...res.config];
-  for (const f of all.filter((x) => !x.intentional)) {
-    console.log(`${sevColor[f.severity]}${f.severity.padEnd(6)}${c.r} ${path.relative(process.cwd(), f.file)}:${f.line}  ${c.b}${RULES[f.rule].title}${c.r}  ${c.dim}${f.message}${c.r}`);
-  }
+  const shown = all.filter((x) => !x.intentional);
+  const line = (f: typeof all[number]) => console.log(`${sevColor[f.severity]}${f.severity.padEnd(6)}${c.r} ${path.relative(process.cwd(), f.file)}:${f.line}  ${c.b}${RULES[f.rule].title}${c.r}  ${c.dim}${f.message}${c.r}`);
+  if (brief) {
+    // first run: what kinds of problems, how many, and one example of each; the full list is `antei scan`
+    const byRule = new Map<string, typeof all>();
+    for (const f of shown) byRule.set(f.rule, [...(byRule.get(f.rule) || []), f]);
+    for (const [rule, fs] of [...byRule.entries()].sort((a, b) => b[1].length - a[1].length)) {
+      console.log(`${sevColor[fs[0].severity]}${String(fs.length).padStart(4)}${c.r}  ${c.b}${RULES[rule as keyof typeof RULES].title}${c.r}  ${c.dim}e.g. ${path.relative(process.cwd(), fs[0].file)}:${fs[0].line}${c.r}`);
+    }
+    if (shown.length) console.log(`${c.dim}full list with explanations: antei scan ${dir}${c.r}`);
+  } else for (const f of shown) line(f);
   const counted = all.filter((x) => !x.intentional);
   const intentional = all.length - counted.length;
   const risky = res.files.filter((f) => f.score > 0).sort((a, b) => b.score - a.score);
   console.log(`\n${c.b}${specs.length} spec file(s) scanned in ${res.ms} ms${c.r}, no browser launched`);
   console.log(`${counted.length} issue(s): ${counted.filter((f) => f.severity === "high").length} high, ${counted.filter((f) => f.severity === "medium").length} medium, ${counted.filter((f) => f.severity === "low").length} low` +
-    (intentional ? `  ${c.dim}(${intentional} sleep(s) guarding a "should NOT happen" check left alone)${c.r}` : ""));
+    (intentional ? `  ${c.dim}(${intentional} deliberate one(s) left alone, e.g. a sleep before a "should NOT happen" check)${c.r}` : ""));
   if (risky.length) {
     console.log(`\nMost flake-prone files (risk 0-100):`);
     for (const f of risky.slice(0, 5)) console.log(`  ${String(f.score).padStart(3)}  ${path.relative(process.cwd(), f.file)}`);
@@ -132,17 +151,23 @@ function doVerify() {
   const repeat = Number(opt("repeat", "10"));
   const label = opt("label", loadRun(cwd, "before") ? "after" : "before")!;
   const rel = specs.map((s) => path.relative(cwd, path.resolve(s)).replace(/\\/g, "/"));
-  console.log(`running ${rel.filter((r) => !/^\d+$/.test(r)).join(", ")} ${repeat}x with retries 0 (label: ${label})${flag("stress") ? ", stress on" : ""}${flag("shadow") ? ", shadow on" : ""}...`);
+  console.log(`running ${rel.filter((r) => !/^\d+$/.test(r)).join(", ")} ${repeat}x with retries 0, ${opt("workers", "1")} worker(s) (label: ${label})${flag("stress") ? ", stress on" : ""}${flag("shadow") ? ", shadow on" : ""}...`);
   const stressArg = opt("stress");
   const stress = flag("stress") ? (stressArg && /^\d+$/.test(stressArg) ? Number(stressArg) : 1500) : 0;
   const replayOut = flag("replay") ? fs.mkdtempSync(path.join(os.tmpdir(), "antei-replay-")) : undefined;
-  const run = runVerify({ cwd, specs: rel.filter((r) => !/^\d+$/.test(r)), repeat, label, project: opt("project"), shadow: flag("shadow"), stress, replay: flag("replay"), replayOut });
+  const workers = Number(opt("workers", "1"));
+  const run = runVerify({ cwd, specs: rel.filter((r) => !/^\d+$/.test(r)), repeat, label, project: opt("project"), workers, shadow: flag("shadow"), stress, replay: flag("replay"), replayOut });
   const file = saveRun(cwd, run);
   const t = totals(run);
   const color = t.failed === 0 ? c.grn : c.red;
   console.log(`\n${color}${c.b}${t.passed}/${t.runs} runs passed${c.r}  ${t.flaky} flaky, ${t.broken} always failing, ${(run.durationMs / 1000).toFixed(1)}s`);
   for (const ts of run.tests.filter((x) => x.failed)) {
     console.log(`  ${ts.passed}/${ts.runs}  ${ts.title}  ${c.dim}${ts.errors[0]?.bucket}: ${ts.errors[0]?.evidence}${c.r}`);
+  }
+  const sigs = signatures(run.tests);
+  if (sigs.length > 1) {
+    console.log(`\n${c.b}${sigs.length} different failures${c.r} ${c.dim}(only one may be the flake you're after; compare the one you care about):${c.r}`);
+    for (const g of sigs.slice(0, 6)) console.log(`  ${String(g.count).padStart(3)}x  ${g.signature}  ${c.dim}(${g.tests.length} test${g.tests.length > 1 ? "s" : ""})${c.r}`);
   }
   if (run.shadow) {
     console.log(`\n${c.b}shadow mode:${c.r} ${run.shadow.faked} risky request(s) faked in ${run.shadow.testsWithFakes} run(s); none reached your server`);
@@ -155,6 +180,22 @@ function doVerify() {
     if (run.replay.misses.length) console.log(`  ${c.dim}not in the recording (went to the network): ${run.replay.misses.slice(0, 5).join(", ")}${c.r}`);
   }
   console.log(`${c.dim}saved ${path.relative(process.cwd(), file)}${c.r}`);
+  const prior = label === "after" ? loadRun(cwd, "before") : null;
+  if (prior) {
+    const tb = totals(prior);
+    const v = statVerdict({ passed: tb.passed, runs: tb.runs }, { passed: t.passed, runs: t.runs }, conditionsOf(prior), conditionsOf(run));
+    const col = v.verdict === "SUPPORTED" ? c.grn : v.verdict === "REJECTED" ? c.red : c.yel;
+    console.log(`\n${col}${c.b}${v.verdict}${c.r} ${verdictLine(v).slice(v.verdict.length + 2)}`);
+    const sigBefore = signatures(prior.tests).map((g) => g.signature), sigAfter = signatures(run.tests);
+    const fresh = sigAfter.filter((g) => !sigBefore.includes(g.signature));
+    const gone = sigBefore.filter((sg) => !sigAfter.some((g) => g.signature === sg));
+    if (gone.length) console.log(`${c.grn}gone after the change:${c.r} ${gone.join("; ").slice(0, 300)}`);
+    if (fresh.length) console.log(`${c.yel}failing after, but not before (a different problem, not your fix?):${c.r} ${fresh.map((g) => `${g.count}x ${g.signature}`).join("; ").slice(0, 300)}`);
+  } else if (t.failed === 0 && t.runs) {
+    console.log(`${c.dim}0 failures in ${t.runs} runs: the failure rate is likely below ${Math.round(failureUpperBound(t.runs) * 100)}%, not zero${c.r}`);
+    if (workers === 1) console.log(`${c.dim}some flakes only show up with tests running in parallel: try --workers <your CI's worker count> before concluding${c.r}`);
+  }
+  if (stress) console.log(`${c.dim}note: on 4 real-app flaky tests, --stress didn't reproduce the original failure more often than plain reruns and took up to 4x longer. It helps when a test depends on how fast API calls answer.${c.r}`);
   console.log(label === "before" ? `\nnext: fix the test, then \`antei verify ${specs.join(" ")}\` again (saved as "after"), then \`antei report\`` : `\nnext: antei report`);
 }
 
@@ -273,6 +314,41 @@ async function doRace() {
   console.log(`next: antei report   (adds the race to flake-proof.html)`);
 }
 
+async function doAiFix() {
+  const spec = positional[0];
+  if (!spec || !fs.existsSync(spec) || fs.statSync(spec).isDirectory()) { console.error("usage: antei fix <spec-file> --ai [--repeat 10] [--tries 3] [--dry]"); process.exit(2); }
+  const provider = providerFromEnv(opt("model"));
+  if (!provider) {
+    console.error(`antei fix --ai needs an API key: set ANTHROPIC_API_KEY or OPENAI_API_KEY (and optionally ANTEI_AI_MODEL).\nThe key stays on your machine; antei sends the test file, its findings and its error messages to that provider.`);
+    process.exit(2);
+  }
+  const config = findConfig(path.dirname(path.resolve(spec)));
+  const cwd = config ? path.dirname(config) : process.cwd();
+  const rel = path.relative(cwd, path.resolve(spec)).replace(/\\/g, "/");
+  const stressArg = opt("stress");
+  const res = await aiFix({
+    cwd, spec: rel, repeat: Number(opt("repeat", "10")), tries: Number(opt("tries", "3")),
+    stress: stressArg && /^\d+$/.test(stressArg) ? Number(stressArg) : 1500, provider, apply: flag("apply"), dry: flag("dry"),
+    log: (m) => console.log(m.startsWith("  ") ? `${c.dim}${m}${c.r}` : m),
+  });
+  fs.mkdirSync(path.join(cwd, ".antei"), { recursive: true });
+  // a log of every AI fix attempt, to measure accepted fixes, regressions and cost over time
+  fs.appendFileSync(path.join(cwd, ".antei", "ai-fix-log.jsonl"), JSON.stringify({ spec: rel, when: new Date().toISOString(), provider: res.provider, attempts: res.attempts.length, verdict: res.verdict?.verdict || null, applied: res.kept, usage: res.usage, testMinutes: Number((res.testMinutes || 0).toFixed(2)), deterministic: res.deterministic?.verdict || null }) + "\n");
+  const cost = `${res.attempts.length} attempt(s), ${res.usage ? `${res.usage.input + res.usage.output} tokens (${res.usage.input} in, ${res.usage.output} out)` : "tokens not reported"}, ${(res.testMinutes || 0).toFixed(1)} min of test runs`;
+  if (res.verdict) {
+    console.log(`\n${res.diff}\n`);
+    const v = res.verdict, col = v.verdict === "SUPPORTED" ? c.grn : v.verdict === "REJECTED" ? c.red : c.yel;
+    console.log(`${col}${c.b}${v.verdict}${c.r} ${verdictLine(v).slice(v.verdict.length + 2)}`);
+    console.log(res.kept ? `${c.grn}written to ${rel}${c.r} (original in .antei/backup/)` : `proposed fix saved to ${res.proposed} for review. ${v.verdict === "SUPPORTED" ? `Approve it with: antei fix ${rel} --ai --apply  (or copy the file yourself)` : "Not applied: the evidence isn't strong enough."}`);
+    console.log(`${c.dim}cost: ${cost}${c.r}`);
+  } else if (res.deterministic?.verdict === "SUPPORTED") {
+    console.log(`\n${c.grn}${c.b}SUPPORTED${c.r} the safe deterministic fix is enough: run \`antei fix ${path.dirname(rel)} --apply\`. ${c.dim}cost: ${cost}${c.r}`);
+  } else if (res.attempts.length) {
+    console.log(`\n${c.red}${c.b}NO SUPPORTED FIX${c.r} after ${res.attempts.length} attempt(s); ${rel} is unchanged. ${c.dim}cost: ${cost}${c.r}`);
+    process.exitCode = 1;
+  }
+}
+
 function doReplay() {
   const sub = positional[0];
   if (sub === "check") {
@@ -346,7 +422,7 @@ function doReport() {
 function doInit(dir: string) {
   const config = findConfig(dir);
   console.log(config ? `found ${path.relative(process.cwd(), config)}` : `${c.yel}no playwright.config.* found${c.r}; scanning anyway`);
-  const res = doScan(dir, false);
+  const res = doScan(dir, false, true);
   const worst = res.files.filter((f) => f.score > 0).sort((a, b) => b.score - a.score)[0];
   console.log(`\nnext:`);
   if (worst) console.log(`  antei verify ${path.relative(process.cwd(), worst.file)}    measure your most flake-prone spec`);
@@ -412,7 +488,7 @@ switch (cmd) {
   case "ci": doCi(); break;
   case "quarantine": doQuarantine(); break;
   case "scan": doScan(positional[0] || ".", flag("json")); break;
-  case "fix": doFix(positional[0] || ".", flag("apply")); break;
+  case "fix": if (flag("ai")) doAiFix().catch((e) => { console.error(e.message || e); process.exit(1); }); else doFix(positional[0] || ".", flag("apply")); break;
   case "verify": if (flag("strict")) { doProve().catch((e) => { console.error(e.message || e); process.exit(1); }); } else doVerify(); break;
   case "replay": doReplay(); break;
   case "prove": doProve().catch((e) => { console.error(e.message || e); process.exit(1); }); break;

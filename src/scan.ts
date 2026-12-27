@@ -73,7 +73,7 @@ const ACTIONS = new Set([
   "click", "dblclick", "fill", "type", "press", "check", "uncheck", "selectOption", "hover", "tap", "focus",
   "goto", "reload", "goBack", "goForward", "setInputFiles", "dragTo", "waitForSelector", "waitForURL",
   "waitForLoadState", "waitForResponse", "waitForRequest", "screenshot", "pressSequentially", "clear", "waitFor",
-  "scrollIntoViewIfNeeded", "blur", "dispatchEvent", "selectText",
+  "scrollIntoViewIfNeeded", "blur", "dispatchEvent", "selectText", "close",
 ]);
 /** web-first assertions are async: without await they never wait and their failure is lost */
 const ASYNC_MATCHERS = new Set([
@@ -155,6 +155,9 @@ function looksLikePlaywrightReceiver(text: string): boolean {
     /\.(locator|getBy\w+|first|last|nth|filter)\(/.test(text);
 }
 
+/** Rules that failed evaluation stay off unless asked for (ANTEI_EXPERIMENTAL=1 or --experimental). */
+export const experimentalEnabled = () => process.env.ANTEI_EXPERIMENTAL === "1";
+
 export function scanSource(code: string, file = "spec.ts"): Finding[] {
   const sf = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
   const out: Finding[] = [];
@@ -202,6 +205,33 @@ export function scanSource(code: string, file = "spec.ts"): Finding[] {
 
   const visit = (node: ts.Node) => {
     if (ts.isVariableStatement(node)) storedReadOnce(node);
+    // a hand-rolled sleep: new Promise((r) => setTimeout(r, 2000)) is waitForTimeout under another name
+    // EXPERIMENTAL (off by default): on today's code in 11 projects, only about 2 of 15 sampled hand-rolled
+    // sleeps were real "wait for the page" sleeps; most were polling loops, timestamp gaps or mocked delays.
+    if (experimentalEnabled() && ts.isNewExpression(node) && node.expression.getText(sf) === "Promise" && node.arguments?.length === 1) {
+      const fn = node.arguments[0];
+      if ((ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) && fn.parameters.length >= 1) {
+        const resolve = fn.parameters[0].name.getText(sf);
+        const body = fn.body.getText(sf);
+        const m = body.match(new RegExp(`^\\{?\\s*(?:return\\s+)?setTimeout\\s*\\(\\s*${resolve}\\s*,\\s*([^)]+)\\)\\s*;?\\s*\\}?$`));
+        if (m) {
+          const stmt = statementOf(node);
+          const after = stmt ? codeAfter(stmt, sf, 1) : "";
+          // a delay computed from the clock (msLeftInBucket + 100) waits for time itself, like a rate-limit window
+          const computed = !/^[\d_]+$/.test(m[1].trim());
+          // inside a page.route() handler, a sleep delays a mocked response on purpose (simulated slow network)
+          let inRoute = /\broute\.(continue|fulfill|abort|fallback)\s*\(/.test(after);
+          for (let p: ts.Node | undefined = node.parent; p && !inRoute; p = p.parent) {
+            if ((ts.isArrowFunction(p) || ts.isFunctionExpression(p)) && p.parent && ts.isCallExpression(p.parent) &&
+                ts.isPropertyAccessExpression(p.parent.expression) && /^(route|routeFromHAR|routeWebSocket)$/.test(p.parent.expression.name.text)) inRoute = true;
+          }
+          const intentional = computed || inRoute || (/\bexpect\b/.test(after) && NEGATIVE.some((p) => after.includes(p)));
+          add("hard-sleep", node, intentional
+            ? inRoute ? `a ${m[1].trim()} ms delay inside a route handler simulates a slow response on purpose; left alone` : computed ? `a computed sleep (${m[1].trim().slice(0, 40)}) waits for time itself, like a rate-limit window; left alone` : `a hand-rolled ${m[1].trim()} ms sleep guards a "should NOT happen" check; left alone`
+            : `new Promise(setTimeout ${m[1].trim()} ms) is a hard sleep: wait for the element, URL or response you need instead`, { intentional, severity: intentional ? "low" : "high" });
+        }
+      }
+    }
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const method = node.expression.name.text;
       const receiver = node.expression.expression.getText(sf);
@@ -266,7 +296,15 @@ export function scanSource(code: string, file = "spec.ts"): Finding[] {
       }
 
       if (ACTIONS.has(method) && looksLikePlaywrightReceiver(receiver) && !isAwaitedOrReturned(node) && insideAsync(node)) {
-        add("missing-await", node, `${receiver}.${method}(...) is not awaited`, { fixable: true });
+        // started on purpose and observed next: page.goto(x); then wait for a request/event it triggers.
+        // Awaiting it would change what the test checks, so it's reported as deliberate and never auto-fixed.
+        const stmt = statementOf(node);
+        const next = stmt ? codeAfter(stmt, sf, 1) : "";
+        const lead = stmt ? code.slice(Math.max(0, code.lastIndexOf("\n", Math.max(0, code.lastIndexOf("\n", stmt.getStart(sf) - 1) - 1))), stmt.getStart(sf)) : "";
+        const deliberate = /intention|on purpose|deliberately|don't await|do not await|no await/i.test(lead) ||
+          /\.on\s*\(\s*["'](request|requestfailed|response|console|dialog|popup|load|framenavigated|download)/.test(next);
+        if (deliberate) add("missing-await", node, `${receiver}.${method}(...) is not awaited, apparently on purpose (the next step watches what it triggers); left alone`, { intentional: true, severity: "low", fixable: false });
+        else add("missing-await", node, `${receiver}.${method}(...) is not awaited`, { fixable: true });
       }
     }
     ts.forEachChild(node, visit);

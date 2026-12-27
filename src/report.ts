@@ -4,7 +4,8 @@
  */
 import { FileReport, Finding, RULES, Rule } from "./scan";
 import { suggestionFor } from "./fix";
-import { Bucket, TestStat, VerifyRun, totals } from "./verify";
+import { Bucket, TestStat, VerifyRun, totals, conditionsOf } from "./verify";
+import { verdict as statVerdict, failureUpperBound } from "./stats";
 import type { HuntReport } from "./race/hunt";
 import { shortKey } from "./race/key";
 
@@ -58,12 +59,12 @@ function verdict(before: VerifyRun | null, after: VerifyRun | null) {
   const ta = totals(a);
   if (before && after) {
     const tb = totals(before);
-    if (ta.failed === 0 && tb.failed > 0) return { cls: "good", title: "Fixed and proven", text: `Pass rate went from ${pct(tb.passed, tb.runs)}% to ${pct(ta.passed, ta.runs)}% over ${a.repeat} runs per test with retries off${a.stress ? `, even with every API call slowed by up to ${a.stress.maxDelayMs} ms` : ""}.` };
-    if (ta.failed < tb.failed) return { cls: "warn", title: "Better, not fixed yet", text: `Failures dropped from ${tb.failed} to ${ta.failed}. Some runs still fail.` };
-    if (ta.failed === 0) return { cls: "good", title: "Stable", text: `Every run passed before and after.` };
-    return { cls: "bad", title: "Not fixed", text: `${ta.failed} of ${ta.runs} runs still fail.` };
+    const v = statVerdict({ passed: tb.passed, runs: tb.runs }, { passed: ta.passed, runs: ta.runs }, conditionsOf(before), conditionsOf(after));
+    const cls = v.verdict === "SUPPORTED" ? "good" : v.verdict === "REJECTED" ? "bad" : "warn";
+    const title = v.verdict === "SUPPORTED" ? "Fix supported" : v.verdict === "REJECTED" ? "Fix rejected" : "Inconclusive";
+    return { cls, title, text: v.reason + (v.suggestRuns ? ` Run --repeat ${v.suggestRuns} on both to tell.` : "") };
   }
-  if (ta.failed === 0) return { cls: "good", title: "Stable", text: `All ${ta.runs} runs passed with retries off.` };
+  if (ta.failed === 0) return { cls: "good", title: "No failures seen", text: `All ${ta.runs} runs passed with retries off. That doesn't prove it never fails: the failure rate is likely below ${Math.round(failureUpperBound(ta.runs) * 100)}%.` };
   if (ta.flaky) return { cls: "warn", title: "Flaky", text: `${ta.flaky} test(s) pass only some of the time. With retries on, CI would hide this.` };
   return { cls: "bad", title: "Failing", text: `${ta.broken} test(s) failed every run.` };
 }

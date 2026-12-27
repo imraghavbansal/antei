@@ -15,7 +15,7 @@ export type TestStat = {
   runs: number;
   passed: number;
   failed: number;
-  errors: { message: string; bucket: Bucket; evidence: string }[];
+  errors: { message: string; bucket: Bucket; evidence: string; signature?: string }[];
   /** every run in order: "p" passed, "f" failed */
   outcomes?: ("p" | "f")[];
   /** total time of all runs, ms */
@@ -27,6 +27,8 @@ export type VerifyRun = {
   when: string;
   command: string;
   repeat: number;
+  /** Playwright workers used (default 1) */
+  workers?: number;
   durationMs: number;
   tests: TestStat[];
   /** present when run with --shadow: risky requests answered with a fake success */
@@ -45,6 +47,37 @@ const RULES: [Bucket, RegExp, string][] = [
   ["api_race", /Expected.*Received|toHaveText|toHaveCount|toEqual|toBe\(/is, "assertion saw a different value than expected (data arrived late or out of order)"],
   ["timing", /Timeout \d+ms exceeded|waiting for|Test timeout/i, "a wait timed out"],
 ];
+
+/**
+ * A short label for "the same failure": the error line plus the detail it was about,
+ * with ids, numbers and durations removed. Runs that fail with different signatures are
+ * probably different problems, and only one of them may be the flake you are fixing.
+ */
+export function signatureOf(message: string): string {
+  const lines = message.split("\n").map((l) => l.trim()).filter(Boolean);
+  const head = (lines[0] || "").replace(/^Error:\s*/, "");
+  const locator = lines.find((l) => /^Locator:/.test(l)) || "";
+  const outcome = lines.slice(1).find((l) => /not found|closed|serialize|^Received/i.test(l) && !/^\+\s*Received/.test(l))
+    // object diffs (toMatchObject/toEqual): the first changed value names the state that differed
+    || lines.find((l) => /^\+\s+"[^"]+":\s*"/.test(l)) || "";
+  const detail = [locator, outcome].filter(Boolean).join(" · ");
+  return `${head}${detail ? " · " + detail : ""}`
+    .replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, "<id>")
+    .replace(/\b\d+(\.\d+)?(ms|s|px)?\b/g, "N")
+    .replace(/\s+/g, " ").slice(0, 140);
+}
+
+/** Distinct failure signatures across tests, most common first. */
+export function signatures(tests: TestStat[]): { signature: string; count: number; tests: string[] }[] {
+  const m = new Map<string, { signature: string; count: number; tests: string[] }>();
+  for (const t of tests) for (const e of t.errors) {
+    const k = e.signature || signatureOf(e.message);
+    const g = m.get(k) || { signature: k, count: 0, tests: [] };
+    g.count++; if (!g.tests.includes(t.title)) g.tests.push(t.title);
+    m.set(k, g);
+  }
+  return [...m.values()].sort((a, b) => b.count - a.count);
+}
 
 export function classify(message: string): { bucket: Bucket; evidence: string } {
   for (const [bucket, re, why] of RULES) {
@@ -78,7 +111,7 @@ export function parseReport(report: any, root: string): TestStat[] {
           else {
             st.failed++;
             const msg = strip((r.error && (r.error.message || r.error.value)) || (r.errors && r.errors[0] && r.errors[0].message) || r.status);
-            st.errors.push({ message: msg.split("\n").slice(0, 3).join(" ").slice(0, 300), ...classify(msg) });
+            st.errors.push({ message: msg.split("\n").slice(0, 3).join(" ").slice(0, 300), ...classify(msg), signature: signatureOf(msg) });
           }
         }
       }
@@ -108,10 +141,10 @@ function collectShadow(dir: string): VerifyRun["shadow"] {
   return { faked, byEndpoint, testsWithFakes };
 }
 
-export function runVerify(opts: { cwd: string; specs: string[]; repeat: number; label: string; project?: string; extra?: string[]; shadow?: boolean; stress?: number; replay?: boolean; replayOut?: string }): VerifyRun {
+export function runVerify(opts: { cwd: string; specs: string[]; repeat: number; label: string; project?: string; workers?: number; extra?: string[]; shadow?: boolean; stress?: number; replay?: boolean; replayOut?: string }): VerifyRun {
   const shadowDir = path.join(opts.cwd, ".antei", `shadow-${opts.label}`);
   if (opts.shadow || opts.stress) fs.rmSync(shadowDir, { recursive: true, force: true });
-  const args = ["playwright", "test", ...opts.specs, `--repeat-each=${opts.repeat}`, "--retries=0", "--reporter=json", "--workers=1",
+  const args = ["playwright", "test", ...opts.specs, `--repeat-each=${opts.repeat}`, "--retries=0", "--reporter=json", `--workers=${opts.workers || 1}`,
     ...(opts.project ? [`--project=${opts.project}`] : []), ...(opts.extra || [])];
   const t0 = Date.now();
   const res = spawnSync(process.platform === "win32" ? "npx.cmd" : "npx", args, {
@@ -123,7 +156,7 @@ export function runVerify(opts: { cwd: string; specs: string[]; repeat: number; 
   if (jsonStart < 0) throw new Error("Playwright produced no JSON report.\n" + (res.stderr || out).slice(0, 2000));
   const report = JSON.parse(out.slice(jsonStart));
   return {
-    label: opts.label, when: new Date().toISOString(), command: "npx " + args.join(" "), repeat: opts.repeat,
+    label: opts.label, when: new Date().toISOString(), command: "npx " + args.join(" "), repeat: opts.repeat, workers: opts.workers || 1,
     durationMs: Date.now() - t0, tests: parseReport(report, opts.cwd),
     ...(opts.shadow ? { shadow: collectShadow(shadowDir) } : {}),
     ...(opts.stress ? { stress: { maxDelayMs: opts.stress } } : {}),
@@ -163,4 +196,9 @@ export function totals(run: VerifyRun) {
   const flaky = run.tests.filter((t) => t.passed > 0 && t.failed > 0).length;
   const broken = run.tests.filter((t) => t.passed === 0 && t.failed > 0).length;
   return { runs, passed, failed: runs - passed, flaky, broken, tests: run.tests.length };
+}
+
+/** The conditions a run was made under, for matched comparisons. */
+export function conditionsOf(run: VerifyRun) {
+  return { repeat: run.repeat, workers: run.workers || 1, stressMs: run.stress?.maxDelayMs || 0, shadow: !!run.shadow, replay: !!run.replay, retries: 0 as const };
 }

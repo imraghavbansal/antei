@@ -29,5 +29,5 @@ for line in log.splitlines():
         specs.append({"file": f, "before": before, "after": after, "diff": diff, "hunks": hunks})
     if specs:
         out.append({"repo": repo, "sha": sha, "msg": msg, "specs": specs})
-json.dump(out, open(os.path.join(B, "data", repo.replace("/", "_") + ".json"), "w"))
+json.dump(out, open(os.path.join(B, os.environ.get("BENCH_DIR", "data"), repo.replace("/", "_") + ".json"), "w"))
 print(repo, len(out), "commits with Playwright spec changes")
