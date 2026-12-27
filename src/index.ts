@@ -4,3 +4,7 @@ export { fixSource, unifiedDiff, suggestionFor } from "./fix";
 export { classify, parseReport, runVerify, totals } from "./verify";
 export type { VerifyRun, TestStat, Bucket } from "./verify";
 export { renderReport, prBadgeMarkdown } from "./report";
+export { RequestInterceptor } from "./guard/interceptor";
+export { fakeResponse, formatReport as formatShadowReport } from "./guard/shadow";
+export { DEFAULT_FIREWALL_CONFIG } from "./guard/types";
+export type { FirewallConfig, DecisionEvent, ShadowAction } from "./guard/types";

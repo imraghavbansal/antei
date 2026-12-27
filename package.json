@@ -1,20 +1,69 @@
 {
   "name": "antei",
   "version": "0.1.0",
-  "description": "Find, fix and prove flaky Playwright tests: sub-second static scan, safe auto-fixes, and a before/after burn-in report",
-  "bin": { "antei": "dist/cli.js" },
+  "description": "Find, fix and prove flaky Playwright tests, and run them against real staging with risky actions faked: static scan, safe fixes, burn-in proof, shadow mode",
+  "bin": {
+    "antei": "dist/cli.js"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test test/scan.test.js test/fix.test.js test/verify.test.js"
   },
-  "keywords": ["playwright", "flaky-tests", "testing", "ci", "codemod"],
+  "keywords": [
+    "playwright",
+    "flaky-tests",
+    "testing",
+    "ci",
+    "codemod",
+    "shadow-mode",
+    "e2e",
+    "ai-agents",
+    "staging"
+  ],
   "author": "Nancy Singh",
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/nancy6547/antei.git" },
-  "dependencies": { "typescript": "^5.6.0" },
-  "devDependencies": { "@types/node": "^22.0.0" },
-  "engines": { "node": ">=18" }
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nancy6547/antei.git"
+  },
+  "dependencies": {
+    "typescript": "^5.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@playwright/test": "^1.49.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./shadow": {
+      "types": "./dist/shadow/fixture.d.ts",
+      "default": "./dist/shadow/fixture.js"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "shadow": [
+        "dist/shadow/fixture.d.ts"
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@playwright/test": ">=1.40.0"
+  },
+  "peerDependenciesMeta": {
+    "@playwright/test": {
+      "optional": true
+    }
+  }
 }

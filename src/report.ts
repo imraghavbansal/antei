@@ -47,6 +47,15 @@ function buckets(run: VerifyRun) {
     .map(([b, c]) => `<li><b>${esc(BUCKET_LABEL[b])}</b>: ${c.n} failure(s). <span class="muted">${esc(c.evidence)}</span></li>`).join("") + "</ul>";
 }
 
+function shadowHtml(run: VerifyRun | null): string {
+  if (!run || !run.shadow) return "";
+  const rows = Object.entries(run.shadow.byEndpoint).sort((a, b) => b[1] - a[1])
+    .map(([ep, n]) => `<tr><td><code>${esc(ep)}</code></td><td>${n}</td></tr>`).join("");
+  return `<h2>Shadow mode: risky actions faked</h2>
+<p><b>${run.shadow.faked}</b> risky request(s) in ${run.shadow.testsWithFakes} run(s) got a realistic fake success instead of reaching your server, so the tests ran their real flow against real staging and nothing real happened.</p>
+${rows ? `<table><tr><th>Endpoint</th><th>Times faked</th></tr>${rows}</table>` : ""}`;
+}
+
 export function renderReport(opts: { project: string; scan?: { files: FileReport[]; config: Finding[] }; before: VerifyRun | null; after: VerifyRun | null }): string {
   const { before, after, scan } = opts;
   const card = (title: string, run: VerifyRun | null) => {
@@ -77,6 +86,7 @@ pre{background:#f5f5f5;padding:12px;border-radius:8px;white-space:pre-wrap}code{
 <div class="cards">${card("Before", before)}${before && after ? '<div class="arrow">→</div>' : ""}${card(before ? "After" : "Result", after)}</div>
 ${after || before ? `<h2>Why it failed</h2>${buckets(before || after!)}` : ""}
 ${before ? `<h2>Before: every test</h2>${runTable(before)}` : ""}${after ? `<h2>${before ? "After" : "Result"}: every test</h2>${runTable(after)}` : ""}
+${shadowHtml(after || before)}
 ${scanHtml}
 ${md ? `<h2>Paste into your PR</h2><pre>${esc(md)}</pre>` : ""}
 <p class="muted">Each test ran ${(after || before)?.repeat ?? "-"} times with retries off, one worker, so a flaky test can't pass on a retry.</p>

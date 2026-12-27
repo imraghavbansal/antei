@@ -1,6 +1,6 @@
 # antei 安定
 
-**Find, fix and prove flaky Playwright tests.**
+**Find, fix and prove flaky Playwright tests, and run them against real staging with nothing real happening.**
 
 A flaky test passes on retry, so CI stays green while the bug ships. antei finds the patterns that cause flakiness in under a second, fixes the ones that are provably safe, and proves the fix with a before/after burn-in you can paste into a PR.
 
@@ -17,6 +17,29 @@ A flaky test passes on retry, so CI stays green while the bug ships. antei finds
 
 The scan found all three causes in **8 ms** without launching a browser: the sleep, the `nth-child` locator, and `retries: 2`.
 
+## Shadow mode: burn in checkout tests without placing real orders
+
+You can't run a checkout test 10 times against staging if every run creates a real order, charges a test card or emails a customer. So those tests are the ones nobody burns in.
+
+```ts
+import { test, expect } from "antei/shadow";   // instead of "@playwright/test"
+```
+
+```bash
+npx antei verify tests/checkout.spec.ts --shadow
+```
+
+With `--shadow`, every page in the test gets a request guard (from [ejento](https://github.com/nancy6547/ejento), the same engine that stops AI browser agents from buying or deleting things). Requests to risky endpoints (checkout, payment, orders, delete, send, invite, refund, ...) get a realistic fake success, so the test runs its real flow; everything else, logins included, goes through untouched. Every faked request is recorded and shown in the report.
+
+Measured on `examples/demo` (a checkout that creates an order on every click):
+
+| | Runs passed | Real orders created on the server |
+|---|---|---|
+| `antei verify --repeat 10` | 10 / 10 | **10** |
+| `antei verify --repeat 10 --shadow` | 10 / 10 | **0** (10 × `POST /api/orders` faked) |
+
+Tune what gets faked with `ANTEI_SHADOW_BLOCK` / `ANTEI_SHADOW_ALLOW` (comma-separated patterns). Without `--shadow` the import does nothing, so the same tests still run normally in CI.
+
 ## On real projects
 
 Run on the Playwright suites of Documenso, Cal.com, Novu, Formbricks, Twenty, Immich, Dub and n8n: [docs/oss-scan-2026-12.md](docs/oss-scan-2026-12.md). Highlights: **61** replaceable sleeps in Documenso, **3 real un-awaited actions** in Cal.com (hand-checked), and 13 Playwright configs that retry failed tests on CI. Each scan took under a second.
@@ -32,6 +55,7 @@ npx antei verify tests/cart.spec.ts            # run it 10x, retries off: saved 
 # ...fix the test...
 npx antei verify tests/cart.spec.ts            # saved as "after"
 npx antei report               # flake-proof.html: before -> after, root cause, PR badge
+npx antei verify tests/checkout.spec.ts --shadow   # same, but risky requests are faked (see below)
 ```
 
 ## What it finds
@@ -62,11 +86,11 @@ npm install
 npm test        # builds, then 18 unit tests (scanner, fixer, classifier, report)
 ```
 
-End to end on the demo: `cd examples/demo && npm install && npx playwright install chromium && cd ../.. && node dist/cli.js verify examples/demo/tests/orders.spec.ts`.
+End to end on the demo: `npm run build`, then `cd examples/demo && npm install --install-links && npx playwright install chromium && cd ../..`, then `node dist/cli.js verify examples/demo/tests/orders.spec.ts` (flaky test) or `node dist/cli.js verify examples/demo/tests/checkout.spec.ts --shadow` (shadow mode). `--install-links` copies antei into the demo instead of linking it, so Playwright isn't loaded twice.
 
 ## Built from
 
-[Zeitaku](https://github.com/nancy6547/zeitaku) (sleep detection), [Junban](https://github.com/nancy6547/junban) (API race ordering) and [Saisei](https://github.com/nancy6547/saisei) (record and replay). Race reproduction and HAR replay from those projects are the next commands to land here.
+[Zeitaku](https://github.com/nancy6547/zeitaku) (sleep detection), [Junban](https://github.com/nancy6547/junban) (API race ordering) and [Saisei](https://github.com/nancy6547/saisei) (record and replay). Shadow mode comes from [ejento](https://github.com/nancy6547/ejento). Race reproduction and HAR replay from Junban and Saisei are the next commands to land here.
 
 ## License
 

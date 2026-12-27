@@ -25,6 +25,8 @@ export type VerifyRun = {
   repeat: number;
   durationMs: number;
   tests: TestStat[];
+  /** present when run with --shadow: risky requests answered with a fake success */
+  shadow?: { faked: number; byEndpoint: Record<string, number>; testsWithFakes: number };
 };
 
 const RULES: [Bucket, RegExp, string][] = [
@@ -78,13 +80,33 @@ export function parseReport(report: any, root: string): TestStat[] {
   return [...stats.values()];
 }
 
-export function runVerify(opts: { cwd: string; specs: string[]; repeat: number; label: string; project?: string; extra?: string[] }): VerifyRun {
+function collectShadow(dir: string): VerifyRun["shadow"] {
+  if (!fs.existsSync(dir)) return { faked: 0, byEndpoint: {}, testsWithFakes: 0 };
+  const byEndpoint: Record<string, number> = {};
+  let faked = 0, testsWithFakes = 0;
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".json"))) {
+    const rec = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
+    if (rec.actions.length) testsWithFakes++;
+    for (const a of rec.actions) {
+      faked++;
+      let p = a.url;
+      try { p = new URL(a.url).pathname; } catch {}
+      const key = `${a.method} ${p}`;
+      byEndpoint[key] = (byEndpoint[key] || 0) + 1;
+    }
+  }
+  return { faked, byEndpoint, testsWithFakes };
+}
+
+export function runVerify(opts: { cwd: string; specs: string[]; repeat: number; label: string; project?: string; extra?: string[]; shadow?: boolean }): VerifyRun {
+  const shadowDir = path.join(opts.cwd, ".antei", `shadow-${opts.label}`);
+  if (opts.shadow) fs.rmSync(shadowDir, { recursive: true, force: true });
   const args = ["playwright", "test", ...opts.specs, `--repeat-each=${opts.repeat}`, "--retries=0", "--reporter=json", "--workers=1",
     ...(opts.project ? [`--project=${opts.project}`] : []), ...(opts.extra || [])];
   const t0 = Date.now();
   const res = spawnSync(process.platform === "win32" ? "npx.cmd" : "npx", args, {
     cwd: opts.cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, shell: process.platform === "win32",
-    env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: "" },
+    env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: "", ...(opts.shadow ? { ANTEI_SHADOW: "1", ANTEI_SHADOW_DIR: shadowDir } : {}) },
   });
   const out = res.stdout || "";
   const jsonStart = out.indexOf("{");
@@ -93,6 +115,7 @@ export function runVerify(opts: { cwd: string; specs: string[]; repeat: number; 
   return {
     label: opts.label, when: new Date().toISOString(), command: "npx " + args.join(" "), repeat: opts.repeat,
     durationMs: Date.now() - t0, tests: parseReport(report, opts.cwd),
+    ...(opts.shadow ? { shadow: collectShadow(shadowDir) } : {}),
   };
 }
 

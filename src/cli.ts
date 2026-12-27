@@ -12,8 +12,11 @@ const HELP = `antei: find, fix and prove flaky Playwright tests
   antei init [dir]                   detect your Playwright setup, scan, print a scorecard
   antei scan [dir] [--json]          sub-second static scan, no browser
   antei fix [dir] [--apply]          show safe fixes as a diff; --apply writes only provably safe ones
-  antei verify <spec...> [--repeat 10] [--label before|after] [--project name]
+  antei verify <spec...> [--repeat 10] [--label before|after] [--project name] [--shadow]
                                      run just these specs N times with retries off and save the result
+                                     --shadow: fake risky requests (checkout, payment, delete, send...)
+                                     so tests can hit real staging with nothing real happening
+                                     (tests must import { test } from "antei/shadow")
   antei report [--out flake-proof.html]
                                      self-contained before/after report from your verify runs
 `;
@@ -93,13 +96,18 @@ function doVerify() {
   const label = opt("label", loadRun(cwd, "before") ? "after" : "before")!;
   const rel = specs.map((s) => path.relative(cwd, path.resolve(s)).replace(/\\/g, "/"));
   console.log(`running ${rel.join(", ")} ${repeat}x with retries 0 (label: ${label})...`);
-  const run = runVerify({ cwd, specs: rel, repeat, label, project: opt("project") });
+  const run = runVerify({ cwd, specs: rel, repeat, label, project: opt("project"), shadow: flag("shadow") });
   const file = saveRun(cwd, run);
   const t = totals(run);
   const color = t.failed === 0 ? c.grn : c.red;
   console.log(`\n${color}${c.b}${t.passed}/${t.runs} runs passed${c.r}  ${t.flaky} flaky, ${t.broken} always failing, ${(run.durationMs / 1000).toFixed(1)}s`);
   for (const ts of run.tests.filter((x) => x.failed)) {
     console.log(`  ${ts.passed}/${ts.runs}  ${ts.title}  ${c.dim}${ts.errors[0]?.bucket}: ${ts.errors[0]?.evidence}${c.r}`);
+  }
+  if (run.shadow) {
+    console.log(`\n${c.b}shadow mode:${c.r} ${run.shadow.faked} risky request(s) faked in ${run.shadow.testsWithFakes} run(s); none reached your server`);
+    for (const [ep, n] of Object.entries(run.shadow.byEndpoint).sort((a, b) => b[1] - a[1]).slice(0, 8)) console.log(`  ${String(n).padStart(4)}x  ${ep}`);
+    if (run.shadow.faked === 0) console.log(`  ${c.dim}nothing faked: do your specs import { test } from "antei/shadow"?${c.r}`);
   }
   console.log(`${c.dim}saved ${path.relative(process.cwd(), file)}${c.r}`);
   console.log(label === "before" ? `\nnext: fix the test, then \`antei verify ${specs.join(" ")}\` again (saved as "after"), then \`antei report\`` : `\nnext: antei report`);
