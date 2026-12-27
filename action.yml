@@ -20,4 +20,4 @@ runs:
       run: |
         BASE="${{ inputs.base }}"
         if [ -z "$BASE" ]; then BASE="origin/${GITHUB_BASE_REF:-main}"; fi
-        npx -y antei@${{ inputs.version }} ci --base "$BASE" --fail-on "${{ inputs.fail-on }}"
+        npx -y -p @nancys6549/antei@${{ inputs.version }} antei ci --base "$BASE" --fail-on "${{ inputs.fail-on }}"

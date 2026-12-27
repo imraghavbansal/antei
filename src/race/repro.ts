@@ -16,7 +16,7 @@ export function reproSource(testSource: string, races: Race[]): string {
   // 1. point the import back at plain Playwright
   const src = testSource.replace(
     /from\s+["']([^"']*)["']/g,
-    (m, mod: string) => (/^antei(\/(test|shadow))?$/.test(mod) || mod === "junban" ? `from "@playwright/test"` : m),
+    (m, mod: string) => (/^(@nancys6549\/)?antei(\/(test|shadow))?$/.test(mod) || mod === "junban" ? `from "@playwright/test"` : m),
   );
 
   // 2. insert the order-forcing hook after the last import

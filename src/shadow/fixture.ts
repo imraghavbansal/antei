@@ -1,7 +1,7 @@
 /**
  * Drop-in replacement for `@playwright/test`:
  *
- *   import { test, expect } from "antei/test";
+ *   import { test, expect } from "@nancys6549/antei/test";
  *
  * It does nothing unless antei turns a mode on (so CI runs are unchanged):
  *

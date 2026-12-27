@@ -25,7 +25,7 @@ const HELP = `antei: find, fix and prove flaky Playwright tests
                                      so tests can hit real staging with nothing real happening
                                      --stress: hold every API call a random 0-1500 ms (or [ms]) so
                                      timing races fail in a few runs instead of hiding
-                                     (--shadow and --stress need tests to import { test } from "antei/test")
+                                     (--shadow and --stress need tests to import { test } from "@nancys6549/antei/test")
   antei race <spec> [-g "test title"] [--budget 60] [--workers 4] [--seed 1]
                                      hold every API response and release them in chosen orders to find
                                      the exact order that breaks the test ("fails when /api/cart arrives
@@ -36,7 +36,7 @@ const HELP = `antei: find, fix and prove flaky Playwright tests
   antei quarantine add "<test title>" --reason "..." [--owner name] [--days 14]
   antei quarantine list | remove "<test title>" | check
                                      park a flaky test with an owner and an end date; tests imported
-                                     from "antei/test" are skipped until then; \`check\` fails CI once
+                                     from "@nancys6549/antei/test" are skipped until then; \`check\` fails CI once
                                      an entry has expired, so parked tests can't be forgotten
   antei report [--out flake-proof.html]
                                      self-contained before/after report from your verify runs
@@ -131,7 +131,7 @@ function doVerify() {
   if (run.shadow) {
     console.log(`\n${c.b}shadow mode:${c.r} ${run.shadow.faked} risky request(s) faked in ${run.shadow.testsWithFakes} run(s); none reached your server`);
     for (const [ep, n] of Object.entries(run.shadow.byEndpoint).sort((a, b) => b[1] - a[1]).slice(0, 8)) console.log(`  ${String(n).padStart(4)}x  ${ep}`);
-    if (run.shadow.faked === 0) console.log(`  ${c.dim}nothing faked: do your specs import { test } from "antei/shadow"?${c.r}`);
+    if (run.shadow.faked === 0) console.log(`  ${c.dim}nothing faked: do your specs import { test } from "@nancys6549/antei/shadow"?${c.r}`);
   }
   console.log(`${c.dim}saved ${path.relative(process.cwd(), file)}${c.r}`);
   console.log(label === "before" ? `\nnext: fix the test, then \`antei verify ${specs.join(" ")}\` again (saved as "after"), then \`antei report\`` : `\nnext: antei report`);

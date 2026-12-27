@@ -23,7 +23,7 @@ The scan found all three causes in milliseconds without launching a browser: the
 You can't run a checkout test 10 times against staging if every run creates a real order, charges a test card or emails a customer. So those tests are the ones nobody burns in.
 
 ```ts
-import { test, expect } from "antei/test";   // instead of "@playwright/test"
+import { test, expect } from "@nancys6549/antei/test";   // instead of "@playwright/test"
 ```
 
 ```bash
@@ -86,6 +86,7 @@ Run on the Playwright suites of Documenso, Cal.com, Novu, Formbricks, Twenty, Im
 ## Use it
 
 ```bash
+npm i -D @nancys6549/antei     # then every command below is just `npx antei ...`
 npx antei init                 # detect your setup, scan, print a scorecard and the next command
 npx antei scan tests/          # sub-second static scan, no browser   (--json for CI)
 npx antei fix tests/           # see fixes as a diff
@@ -147,7 +148,7 @@ Runs are saved in `.antei/before.json` and `.antei/after.json`; `antei report` t
 
 ```bash
 npm install
-npm test        # builds, then 22 unit tests (scanner, fixer, classifier, report, PR check, quarantine)
+npm test        # builds, then 24 unit tests (scanner, fixer, classifier, report, PR check, quarantine, race)
 ```
 
 End to end on the demo: `npm run build`, then `cd examples/demo && npm install --install-links && npx playwright install chromium && cd ../..`, then `node dist/cli.js verify examples/demo/tests/orders.spec.ts` (flaky test) `--stress` to expose it faster, or `node dist/cli.js verify examples/demo/tests/checkout.spec.ts --shadow` (shadow mode). `--install-links` copies antei into the demo instead of linking it, so Playwright isn't loaded twice.
