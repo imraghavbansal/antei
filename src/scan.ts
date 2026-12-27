@@ -166,7 +166,42 @@ export function scanSource(code: string, file = "spec.ts"): Finding[] {
     });
   };
 
+  // const n = await items.count(); expect(n).toBe(3): read once into a variable, then asserted
+  const storedReadOnce = (stmt: ts.VariableStatement) => {
+    for (const d of stmt.declarationList.declarations) {
+      if (!ts.isIdentifier(d.name) || !d.initializer || !ts.isAwaitExpression(d.initializer)) continue;
+      const call = d.initializer.expression;
+      if (!ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) continue;
+      const read = call.expression.name.text;
+      const on = call.expression.expression.getText(sf);
+      const noArg = new Set(["count", "textContent", "innerText", "allTextContents", "innerHTML", "inputValue", "url", "title"]);
+      const isPage = /(^|\.)(page|frame|\w*Page|\w*Frame)$/i.test(on);
+      const ok = read === "evaluate" ? isPage && !/\bfetch\s*\(|\brequest\b/.test(call.arguments.map((a) => a.getText(sf)).join(" "))
+        : ONE_SHOT[read] && (!noArg.has(read) || call.arguments.length === 0) &&
+          (read === "url" || read === "title" ? isPage : !/\b(prisma|db|database|knex|sql|repo|repository|model|client|api|request|response|res|data|json|body|JSON|Object|Math|Array)\b/i.test(on.split(".")[0]));
+      if (!ok) continue;
+      const name = d.name.text;
+      const parent = stmt.parent;
+      if (!ts.isBlock(parent) && !ts.isSourceFile(parent)) continue;
+      const i = parent.statements.indexOf(stmt);
+      const used = new RegExp(`\\b${name}\\b`);
+      // the first statement that uses the value asserts on it, even inside a callback or a toPass() block
+      const asserted = new RegExp(`\\bexpect(\\.soft)?\\(\\s*${name}\\s*[),.]`);
+      for (const next of parent.statements.slice(i + 1, i + 4)) {
+        const t = next.getText(sf);
+        if (!used.test(t)) continue;
+        if (asserted.test(t) && !/\.not\./.test(t)) {
+          const hint = read === "evaluate" ? "await page.waitForFunction(...) or await expect.poll(() => page.evaluate(...))"
+            : read === "url" || read === "title" ? `await expect(page).${ONE_SHOT[read]}` : `await expect(locator).${ONE_SHOT[read]} or await expect.poll(...)`;
+          add("non-retrying-assert", stmt, `${name} = await ${on.split("\n")[0].slice(0, 40)}.${read}() is read once, then asserted; use ${hint}`);
+        }
+        break; // only the first use counts
+      }
+    }
+  };
+
   const visit = (node: ts.Node) => {
+    if (ts.isVariableStatement(node)) storedReadOnce(node);
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
       const method = node.expression.name.text;
       const receiver = node.expression.expression.getText(sf);
@@ -218,7 +253,9 @@ export function scanSource(code: string, file = "spec.ts"): Finding[] {
           const noArgReads = new Set(["count", "textContent", "innerText", "allTextContents", "innerHTML", "inputValue", "url", "title"]);
           const argsOk = !noArgReads.has(read) || a0.expression.arguments.length === 0;
           const notClient = !/\b(prisma|db|database|knex|sql|repo|repository|model|client|api|request|response|res|data|json|body|JSON|Object|Math|Array)\b/i.test(on.split(".")[0]);
-          if (ONE_SHOT[read] && argsOk && (read === "url" || read === "title" ? /page/i.test(on) : notClient)) {
+          if (read === "evaluate" && /(^|\.)(page|frame|\w*Page|\w*Frame)$/i.test(on) && !/\bfetch\s*\(/.test(a0.getText(sf)) && !/\.not\./.test(node.getText(sf))) {
+            add("non-retrying-assert", node, `expect(await ${on.split("\n")[0].slice(0, 40)}.evaluate(...)) checks the page once; use await page.waitForFunction(...) or await expect.poll(() => page.evaluate(...))`);
+          } else if (ONE_SHOT[read] && argsOk && (read === "url" || read === "title" ? /page/i.test(on) : notClient)) {
             add("non-retrying-assert", node, `expect(await ${on.split("\n")[0].slice(0, 50)}.${read}()).${method}(...) checks once; use await expect(${read === "url" || read === "title" ? "page" : "locator"}).${ONE_SHOT[read]}`);
           }
         }

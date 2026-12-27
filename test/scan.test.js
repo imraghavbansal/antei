@@ -122,3 +122,40 @@ test("force: true in an API call's data and DB counts are not flagged", () => {
   assert.deepStrictEqual(f.filter((x) => x.rule === "force-click").map((x) => x.line), [3]);
   assert.deepStrictEqual(f.filter((x) => x.rule === "non-retrying-assert").map((x) => x.line), [5]);
 });
+
+test("a value read once into a variable and then asserted is flagged; other uses are not", () => {
+  const { scanSource } = require("../dist/scan");
+  const code = `test("x", async ({ page }) => {
+  const count = await items.count();
+  expect(count).toBe(3);
+  const theme = await page.evaluate(() => localStorage.getItem("t"));
+  expect(theme).toBe("dark");
+  const n = await page.locator("li").count();
+  for (let i = 0; i < n; i++) await page.locator("li").nth(i).click();
+  const rows = await prisma.user.count({ where: {} });
+  expect(rows).toBe(1);
+});`;
+  assert.deepStrictEqual(scanSource(code).filter((x) => x.rule === "non-retrying-assert").map((x) => x.line), [2, 4]);
+});
+
+test("negative checks and fetch calls through the page are not read-once problems", () => {
+  const { scanSource } = require("../dist/scan");
+  const code = `test("x", async ({ page }) => {
+  const title = await page.title();
+  expect(title).not.toBe("hacked");
+  const status = await page.evaluate(async () => (await fetch("/api")).status);
+  expect(status).toBe(200);
+});`;
+  assert.deepStrictEqual(scanSource(code).filter((x) => x.rule === "non-retrying-assert"), []);
+});
+
+test("a stale value asserted inside toPass() or a loop is still flagged", () => {
+  const { scanSource } = require("../dist/scan");
+  const code = `test("x", async ({ page }) => {
+  const date = await row.locator(".cell").textContent();
+  await expect(() => {
+    expect(date).toContain("6:00 PM");
+  }).toPass();
+});`;
+  assert.deepStrictEqual(scanSource(code).filter((x) => x.rule === "non-retrying-assert").map((x) => x.line), [2]);
+});

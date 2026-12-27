@@ -22,9 +22,9 @@ The scan found all three causes in milliseconds without launching a browser: the
 
 We took **349 commits where maintainers of 11 open-source projects fixed flaky Playwright tests** (Gutenberg, WooCommerce, Cal.diy, Documenso, n8n, Element and others) and ran antei on each test as it was *before* the fix. Full method, every miss and a rerun script: [docs/benchmark.md](docs/benchmark.md).
 
-- When the fix was in the test code (sleeps, `networkidle`, `force`, missing `await`, read-once assertions), antei flagged the line the maintainers changed in **46 of 50** cases. For missing `await`, `antei fix` wrote **the same line the maintainers wrote, 6 of 6**.
-- Across all 775 changes it flagged **8%**, because most real fixes change test logic or data, which no scanner can judge. That's what `race`, `replay` and `verify` are for.
-- In 14 hand-checked cases: **7 found (2 partly), 5 missed, 2 over-counted by the script.**
+- When the fix was in the test code (sleeps, `networkidle`, `force`, missing `await`, read-once assertions), antei flagged the line the maintainers changed in **52 of 56** cases. For missing `await`, `antei fix` wrote **the same line the maintainers wrote, 6 of 6**.
+- Across all 775 changes it flagged **10%**, because most real fixes change test logic or data, which no scanner can judge. That's what `race`, `replay` and `verify` are for.
+- In 14 hand-checked cases: **8 found (2 partly), 4 missed, 2 over-counted by the script.**
 - Scan speed on those 335,833 lines: **2.2 ms per file**.
 - False positives: a random sample of 30 findings in today's code, checked by hand: **30 of 30** were the pattern claimed.
 
