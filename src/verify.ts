@@ -33,6 +33,8 @@ export type VerifyRun = {
   shadow?: { faked: number; byEndpoint: Record<string, number>; testsWithFakes: number };
   /** present when run with --stress */
   stress?: { maxDelayMs: number };
+  /** present when run with --replay: API responses served from recordings */
+  replay?: { runs: number; served: number; misses: string[]; missingRecordings: string[] };
 };
 
 const RULES: [Bucket, RegExp, string][] = [
@@ -106,7 +108,7 @@ function collectShadow(dir: string): VerifyRun["shadow"] {
   return { faked, byEndpoint, testsWithFakes };
 }
 
-export function runVerify(opts: { cwd: string; specs: string[]; repeat: number; label: string; project?: string; extra?: string[]; shadow?: boolean; stress?: number }): VerifyRun {
+export function runVerify(opts: { cwd: string; specs: string[]; repeat: number; label: string; project?: string; extra?: string[]; shadow?: boolean; stress?: number; replay?: boolean; replayOut?: string }): VerifyRun {
   const shadowDir = path.join(opts.cwd, ".antei", `shadow-${opts.label}`);
   if (opts.shadow || opts.stress) fs.rmSync(shadowDir, { recursive: true, force: true });
   const args = ["playwright", "test", ...opts.specs, `--repeat-each=${opts.repeat}`, "--retries=0", "--reporter=json", "--workers=1",
@@ -114,7 +116,7 @@ export function runVerify(opts: { cwd: string; specs: string[]; repeat: number; 
   const t0 = Date.now();
   const res = spawnSync(process.platform === "win32" ? "npx.cmd" : "npx", args, {
     cwd: opts.cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, shell: process.platform === "win32",
-    env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: "", ...(opts.shadow ? { ANTEI_SHADOW: "1" } : {}), ...(opts.stress ? { ANTEI_STRESS: String(opts.stress) } : {}), ...(opts.shadow || opts.stress ? { ANTEI_SHADOW_DIR: shadowDir } : {}) },
+    env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: "", ...(opts.shadow ? { ANTEI_SHADOW: "1" } : {}), ...(opts.stress ? { ANTEI_STRESS: String(opts.stress) } : {}), ...(opts.shadow || opts.stress ? { ANTEI_SHADOW_DIR: shadowDir } : {}), ...(opts.replay ? { ANTEI_REPLAY: "replay", ...(opts.replayOut ? { ANTEI_REPLAY_OUT: opts.replayOut } : {}) } : {}) },
   });
   const out = res.stdout || "";
   const jsonStart = out.indexOf("{");
@@ -125,7 +127,21 @@ export function runVerify(opts: { cwd: string; specs: string[]; repeat: number; 
     durationMs: Date.now() - t0, tests: parseReport(report, opts.cwd),
     ...(opts.shadow ? { shadow: collectShadow(shadowDir) } : {}),
     ...(opts.stress ? { stress: { maxDelayMs: opts.stress } } : {}),
+    ...(opts.replay ? { replay: collectReplay(opts.replayOut) } : {}),
   };
+}
+
+export function collectReplay(dir?: string) {
+  const out = { runs: 0, served: 0, misses: [] as string[], missingRecordings: [] as string[] };
+  if (!dir || !fs.existsSync(dir)) return out;
+  for (const f of fs.readdirSync(dir)) {
+    const d = JSON.parse(fs.readFileSync(path.join(dir, f), "utf8"));
+    out.runs++;
+    if (d.missing) { if (!out.missingRecordings.includes(d.title)) out.missingRecordings.push(d.title); continue; }
+    out.served += d.replayed || 0;
+    for (const m of d.misses || []) if (!out.misses.includes(m)) out.misses.push(m);
+  }
+  return out;
 }
 
 export function saveRun(cwd: string, run: VerifyRun): string {

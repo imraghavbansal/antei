@@ -1,0 +1,28 @@
+{
+  "antei": "recording",
+  "version": 1,
+  "test": "pricing converts USD to INR",
+  "recordedAt": "2026-12-27T12:27:55.686Z",
+  "redacted": {
+    "request auth (never saved)": 1,
+    "url secret param": 1,
+    "email": 1,
+    "secret field": 2
+  },
+  "entries": [
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:4173/api/rates?api_key=%5BREDACTED%5D",
+      "status": 200,
+      "headers": {
+        "keep-alive": "timeout=5",
+        "date": "Sun, 27 Dec 2026 12:27:55 GMT",
+        "content-type": "application/json",
+        "connection": "keep-alive"
+      },
+      "body": "{\"inr\":83.5,\"account\":{\"email\":\"[REDACTED]\",\"api_key\":\"[REDACTED]\",\"token\":\"[REDACTED]\"}}",
+      "encoding": "utf8",
+      "latencyMs": 13
+    }
+  ]
+}

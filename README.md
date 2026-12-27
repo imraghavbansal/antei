@@ -67,6 +67,34 @@ repro test that fails every time (needs only @playwright/test): tests/cart.race-
 
 On the demo cart page, **20 normal runs all passed** with the bug hidden. `antei race` found it **on run 4**, and the generated repro failed **5/5**. You can attach the repro to a bug report and anyone can see the bug, no antei needed.
 
+## Replay mode: third-party APIs can't fail your tests, and no secrets hit git
+
+A test that calls a payments, auth or rates API fails whenever that API is slow or down. `antei replay record` runs the test once against the real APIs and saves the responses next to the spec, **scrubbing tokens, cookies, auth headers, JWTs, API keys, emails and card numbers before anything is written to disk**:
+
+```
+npx antei replay record tests/pricing.spec.ts
+✓ pricing converts USD to INR  1 response(s) → tests/__recordings__/pricing--pricing-converts-usd-to-inr.json
+  scrubbed: 1 request auth (never saved), 1 url secret param, 1 email, 2 secret field
+
+npx antei verify tests/pricing.spec.ts --replay
+npx antei replay check        # in CI: fails if any recording still contains a secret
+```
+
+On the demo pricing page (its rates API returns 503 about 30% of the time): **6/10 runs passed live, 10/10 with replay, and 3.7x faster** (27.6 s → 7.5 s). The recording keeps the data the test needs (`"inr": 83.5`) and has `[REDACTED]` where the key, token and email were.
+
+## Prove it: one strict gate for the PR
+
+```
+npx antei prove tests/orders.spec.ts
+1/2 burn-in: 10x, retries 0, every API call slowed up to 1500 ms...   10/10 runs passed
+2/2 race hunt: trying response orders on every test...                 no race
+FLAKE-PROOF  proof ca91a61db215a3d4
+```
+
+`prove` writes `.antei/proof.json`, a receipt with the sha256 of every spec it covers, and `.antei/proof.md` to paste into the PR. `antei prove --check` fails if the test was edited after it was proven, or if the receipt was changed. Set `ANTEI_SIGNING_KEY` as a CI secret and the receipt is HMAC-signed, so nobody can hand-edit a "proven" result.
+
+On the demo cart page, the burn-in passed 5/5 **even under stress**, so a rerun-based tool would call it fine. The race hunt still found the bug, so the verdict was **NOT PROVEN** and the reason said `/api/cart before /api/user`.
+
 ## Quarantine with an expiry date
 
 Sometimes a flaky test has to stop blocking merges before someone can fix it. Quarantine it with an owner, a reason and an end date (max 30 days):
@@ -96,6 +124,10 @@ npx antei verify tests/cart.spec.ts            # run it 10x, retries off: saved 
 npx antei verify tests/cart.spec.ts            # saved as "after"
 npx antei report               # flake-proof.html: before -> after, root cause, PR badge
 npx antei ci --fail-on high    # PR check: only issues this branch adds
+npx antei race tests/cart.spec.ts              # find the API response order that breaks it
+npx antei replay record tests/pricing.spec.ts  # record APIs once, secrets scrubbed
+npx antei verify tests/pricing.spec.ts --replay
+npx antei prove tests/cart.spec.ts             # burn-in + race hunt + signed receipt
 npx antei verify tests/checkout.spec.ts --shadow   # same, but risky requests are faked (see below)
 npx antei verify tests/orders.spec.ts --stress     # slow every API call to expose timing races
 npx antei quarantine add "test title" --reason "..." --days 14
@@ -148,14 +180,14 @@ Runs are saved in `.antei/before.json` and `.antei/after.json`; `antei report` t
 
 ```bash
 npm install
-npm test        # builds, then 24 unit tests (scanner, fixer, classifier, report, PR check, quarantine, race)
+npm test        # builds, then 30 unit tests (scanner, fixer, classifier, report, PR check, quarantine, race, redaction, proof)
 ```
 
 End to end on the demo: `npm run build`, then `cd examples/demo && npm install --install-links && npx playwright install chromium && cd ../..`, then `node dist/cli.js verify examples/demo/tests/orders.spec.ts` (flaky test) `--stress` to expose it faster, or `node dist/cli.js verify examples/demo/tests/checkout.spec.ts --shadow` (shadow mode). `--install-links` copies antei into the demo instead of linking it, so Playwright isn't loaded twice.
 
 ## Built from
 
-[Zeitaku](https://github.com/nancy6547/zeitaku) (sleep detection and fixes), [Junban](https://github.com/nancy6547/junban) (`antei race`: response-order races and repro tests) and [ejento](https://github.com/nancy6547/ejento) (shadow and stress modes). HAR record and replay from [Saisei](https://github.com/nancy6547/saisei) is next.
+[Zeitaku](https://github.com/nancy6547/zeitaku) (sleep detection and fixes), [Junban](https://github.com/nancy6547/junban) (`antei race`: response-order races and repro tests), [Saisei](https://github.com/nancy6547/saisei) (`antei replay`: record, scrub, replay) and [ejento](https://github.com/nancy6547/ejento) (shadow and stress modes).
 
 ## License
 

@@ -13,6 +13,9 @@ import { writeRepro } from "./race/repro";
 import { playwrightCli } from "./race/runner";
 import { shortKey } from "./race/key";
 import { spawnSync } from "child_process";
+import { findLeaks } from "./replay/redact";
+import * as os from "os";
+import { checkProof, makeProof, proofMarkdown, sha256, type Proof } from "./proof";
 
 const HELP = `antei: find, fix and prove flaky Playwright tests
 
@@ -30,6 +33,18 @@ const HELP = `antei: find, fix and prove flaky Playwright tests
                                      hold every API response and release them in chosen orders to find
                                      the exact order that breaks the test ("fails when /api/cart arrives
                                      before /api/user"), then write a repro test that fails every time
+  antei replay record <spec...>      run each test once against the real APIs and save their responses
+                                     next to the spec (__recordings__/), with tokens, cookies, JWTs,
+                                     API keys, emails and card numbers scrubbed before writing
+  antei replay check [dir]           fail if any recording still contains a secret (for CI)
+  antei verify <spec> --replay       burn in against the recordings, so flaky third-party APIs
+                                     (payments, auth, rate limits) can't fail the test
+  antei prove <spec...> [--repeat 10] [--no-race]
+                                     the strict gate: burn in with retries 0 under --stress, then hunt
+                                     for response-order races; writes .antei/proof.json, a receipt
+                                     fingerprinted to the exact test code (HMAC-signed when
+                                     ANTEI_SIGNING_KEY is set), plus proof.md for the PR
+  antei prove --check                fail if the proof is stale (test edited), edited, or not proven
   antei ci [--base origin/main] [--fail-on high|medium|low|none]
                                      PR check: only issues on lines this branch added; writes a
                                      markdown summary (to the GitHub step summary on Actions)
@@ -52,7 +67,7 @@ const opt = (name: string, def?: string) => {
 const positional = (() => {
   const out: string[] = [];
   for (let i = 1; i < argv.length; i++) {
-    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project", "base", "fail-on", "reason", "owner", "days", "budget", "workers", "seed"].includes(argv[i].slice(2))) i++; continue; }
+    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project", "base", "fail-on", "reason", "owner", "days", "budget", "workers", "seed", "tries"].includes(argv[i].slice(2))) i++; continue; }
     if (argv[i] === "-g") { i++; continue; }
     out.push(argv[i]);
   }
@@ -120,7 +135,8 @@ function doVerify() {
   console.log(`running ${rel.filter((r) => !/^\d+$/.test(r)).join(", ")} ${repeat}x with retries 0 (label: ${label})${flag("stress") ? ", stress on" : ""}${flag("shadow") ? ", shadow on" : ""}...`);
   const stressArg = opt("stress");
   const stress = flag("stress") ? (stressArg && /^\d+$/.test(stressArg) ? Number(stressArg) : 1500) : 0;
-  const run = runVerify({ cwd, specs: rel.filter((r) => !/^\d+$/.test(r)), repeat, label, project: opt("project"), shadow: flag("shadow"), stress });
+  const replayOut = flag("replay") ? fs.mkdtempSync(path.join(os.tmpdir(), "antei-replay-")) : undefined;
+  const run = runVerify({ cwd, specs: rel.filter((r) => !/^\d+$/.test(r)), repeat, label, project: opt("project"), shadow: flag("shadow"), stress, replay: flag("replay"), replayOut });
   const file = saveRun(cwd, run);
   const t = totals(run);
   const color = t.failed === 0 ? c.grn : c.red;
@@ -133,8 +149,84 @@ function doVerify() {
     for (const [ep, n] of Object.entries(run.shadow.byEndpoint).sort((a, b) => b[1] - a[1]).slice(0, 8)) console.log(`  ${String(n).padStart(4)}x  ${ep}`);
     if (run.shadow.faked === 0) console.log(`  ${c.dim}nothing faked: do your specs import { test } from "@nancys6549/antei/shadow"?${c.r}`);
   }
+  if (run.replay) {
+    console.log(`\n${c.b}replay:${c.r} ${run.replay.served} API response(s) served from recordings`);
+    if (run.replay.missingRecordings.length) console.log(`  ${c.yel}no recording for: ${run.replay.missingRecordings.join(", ")}. Run \`antei replay record <spec>\` first.${c.r}`);
+    if (run.replay.misses.length) console.log(`  ${c.dim}not in the recording (went to the network): ${run.replay.misses.slice(0, 5).join(", ")}${c.r}`);
+  }
   console.log(`${c.dim}saved ${path.relative(process.cwd(), file)}${c.r}`);
   console.log(label === "before" ? `\nnext: fix the test, then \`antei verify ${specs.join(" ")}\` again (saved as "after"), then \`antei report\`` : `\nnext: antei report`);
+}
+
+function listTitles(cwd: string, file: string): string[] {
+  const r = spawnSync(process.execPath, [playwrightCli(cwd), "test", file, "--list", "--reporter", "json"], { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  const found: string[] = [];
+  const walk = (s: any) => { for (const sp of s.specs ?? []) found.push(sp.title); for (const sub of s.suites ?? []) walk(sub); };
+  try { for (const s of JSON.parse(r.stdout.slice(r.stdout.indexOf("{"))).suites ?? []) walk(s); } catch {}
+  return [...new Set(found)];
+}
+
+async function doProve() {
+  const config0 = findConfig(process.cwd());
+  if (flag("check")) {
+    const cwd = config0 ? path.dirname(config0) : process.cwd();
+    const f = path.join(cwd, ".antei", "proof.json");
+    if (!fs.existsSync(f)) { console.error(`${c.red}no proof yet${c.r}: run \`antei prove <spec>\``); process.exit(1); }
+    const p: Proof = JSON.parse(fs.readFileSync(f, "utf8"));
+    const r = checkProof(p, cwd);
+    if (p.verdict !== "flake-proof") r.problems.unshift(`the proof says "not proven": ${p.reasons.join("; ")}`);
+    if (r.problems.length) { for (const x of r.problems) console.log(`${c.red}✗${c.r} ${x}`); process.exit(1); }
+    console.log(`${c.grn}✓${c.r} proof ${p.id} is valid${p.signed ? " and signed" : " (unsigned fingerprint)"}: ${p.burnIn.passed}/${p.burnIn.runs} runs, ${p.races.length} test(s) race-checked, tests unchanged since ${p.when.slice(0, 16).replace("T", " ")}`);
+    return;
+  }
+  const specs = positional;
+  if (!specs.length) { console.error("usage: antei prove <spec...> [--repeat 10] [--no-race]   |   antei prove --check"); process.exit(2); }
+  const config = findConfig(path.dirname(path.resolve(specs[0])));
+  const cwd = config ? path.dirname(config) : process.cwd();
+  const rel = specs.map((s) => path.relative(cwd, path.resolve(s)).replace(/\\/g, "/"));
+  const repeat = Number(opt("repeat", "10"));
+  const stressMs = 1500;
+  console.log(`${c.b}1/2 burn-in:${c.r} ${rel.join(", ")} ${repeat}x, retries 0, every API call slowed up to ${stressMs} ms...`);
+  const replayOut = flag("replay") ? fs.mkdtempSync(path.join(os.tmpdir(), "antei-replay-")) : undefined;
+  const run = runVerify({ cwd, specs: rel, repeat, label: "proof", stress: stressMs, replay: flag("replay"), replayOut });
+  saveRun(cwd, run);
+  const t = totals(run);
+  console.log(`   ${t.failed ? c.red : c.grn}${t.passed}/${t.runs} runs passed${c.r}`);
+  const races: Proof["races"] = [];
+  if (!flag("no-race")) {
+    console.log(`${c.b}2/2 race hunt:${c.r} trying response orders on every test...`);
+    const reports = loadRaces(cwd);
+    for (const file of rel) for (const title of listTitles(cwd, file)) {
+      const r = await hunt({ file, title, cwd, budget: 30, workers: 4, seed: 1 });
+      const rule = r.verdict === "race-found" ? r.rules.map(([a, b]) => `${shortKey(a)} before ${shortKey(b)}`).join(" and ") : undefined;
+      races.push({ test: title, verdict: r.verdict, ...(rule ? { rule } : {}) });
+      console.log(`   ${r.verdict === "race-found" ? `${c.red}race${c.r} ${title}: fails when ${rule}` : r.verdict === "fails-without-reordering" ? `${c.red}fails${c.r} ${title} (in normal order too)` : `${c.grn}no race${c.r} ${title} (${r.explored ? `${r.explored} orders tried` : "fewer than 2 API calls, nothing to reorder"})`}`);
+      const at = reports.findIndex((x) => x.file === file && x.test === title);
+      if (at >= 0) reports[at] = r; else reports.push(r);
+    }
+    fs.mkdirSync(path.join(cwd, ".antei"), { recursive: true });
+    fs.writeFileSync(path.join(cwd, ".antei", "race.json"), JSON.stringify(reports, null, 2));
+  }
+  const reasons: string[] = [];
+  if (t.failed) reasons.push(`${t.failed} of ${t.runs} burn-in runs failed`);
+  if (!t.runs) reasons.push("no test ran");
+  for (const r of races) if (r.verdict === "race-found") reasons.push(`"${r.test}" fails when ${r.rule}`);
+  else if (r.verdict === "fails-without-reordering") reasons.push(`"${r.test}" fails in the normal order`);
+  if (flag("no-race")) reasons.length || console.log(`${c.dim}race hunt skipped (--no-race)${c.r}`);
+  const proof = makeProof({
+    when: new Date().toISOString(),
+    specs: rel.map((f) => ({ file: f, sha256: sha256(fs.readFileSync(path.join(cwd, f))) })),
+    burnIn: { runs: t.runs, passed: t.passed, repeat, stressMs, retries: 0 },
+    races, verdict: reasons.length ? "not-proven" : "flake-proof", reasons,
+  });
+  fs.writeFileSync(path.join(cwd, ".antei", "proof.json"), JSON.stringify(proof, null, 2));
+  const md = proofMarkdown(proof);
+  fs.writeFileSync(path.join(cwd, ".antei", "proof.md"), md + "\n");
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n");
+  console.log(`\n${proof.verdict === "flake-proof" ? `${c.grn}${c.b}FLAKE-PROOF${c.r}` : `${c.red}${c.b}NOT PROVEN${c.r}`}  proof ${proof.id} ${proof.signed ? "(signed)" : "(unsigned: set ANTEI_SIGNING_KEY in CI to sign)"}`);
+  for (const r of reasons) console.log(`  - ${r}`);
+  console.log(`${c.dim}receipt: .antei/proof.json   PR text: .antei/proof.md   check later: antei prove --check${c.r}`);
+  process.exitCode = proof.verdict === "flake-proof" ? 0 : 1;
 }
 
 export function loadRaces(cwd: string): HuntReport[] {
@@ -152,15 +244,7 @@ async function doRace() {
   const cwd = config ? path.dirname(config) : process.cwd();
   const file = path.relative(cwd, path.resolve(spec)).replace(/\\/g, "/");
   const gi = argv.indexOf("-g");
-  let titles: string[];
-  if (gi >= 0 && argv[gi + 1]) titles = [argv[gi + 1]];
-  else {
-    const r = spawnSync(process.execPath, [playwrightCli(cwd), "test", file, "--list", "--reporter", "json"], { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
-    const found: string[] = [];
-    const walk = (s: any) => { for (const sp of s.specs ?? []) found.push(sp.title); for (const sub of s.suites ?? []) walk(sub); };
-    try { for (const s of JSON.parse(r.stdout.slice(r.stdout.indexOf("{"))).suites ?? []) walk(s); } catch {}
-    titles = [...new Set(found)];
-  }
+  const titles = gi >= 0 && argv[gi + 1] ? [argv[gi + 1]] : listTitles(cwd, file);
   if (!titles.length) { console.error("antei race: no tests found in " + spec); process.exit(2); }
   const reports = loadRaces(cwd);
   for (const title of titles) {
@@ -187,6 +271,62 @@ async function doRace() {
     console.log(`\nrepro test that fails every time (needs only @playwright/test): ${path.relative(process.cwd(), repro)}`);
   }
   console.log(`next: antei report   (adds the race to flake-proof.html)`);
+}
+
+function doReplay() {
+  const sub = positional[0];
+  if (sub === "check") {
+    const dir = positional[1] || ".";
+    const files: string[] = [];
+    const walk = (d: string) => {
+      for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+        if (e.name === "node_modules" || e.name === ".git") continue;
+        const p = path.join(d, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (path.basename(d) === "__recordings__" && e.name.endsWith(".json")) files.push(p);
+      }
+    };
+    walk(dir);
+    let bad = 0;
+    for (const f of files) {
+      const leaks = Object.entries(findLeaks(fs.readFileSync(f, "utf8")));
+      if (leaks.length) { bad++; console.log(`${c.red}✗${c.r} ${path.relative(process.cwd(), f)}  ${leaks.map(([k, n]) => `${n} ${k}`).join(", ")}`); }
+    }
+    console.log(bad ? `\n${c.red}${bad} of ${files.length} recording(s) contain secrets${c.r}` : `${c.grn}✓${c.r} ${files.length} recording(s), no secrets found`);
+    process.exit(bad ? 1 : 0);
+  }
+  if (sub !== "record" || positional.length < 2) {
+    console.error("usage: antei replay record <spec...>   |   antei replay check [dir]");
+    process.exit(2);
+  }
+  const specs = positional.slice(1);
+  const config = findConfig(path.dirname(path.resolve(specs[0])));
+  const cwd = config ? path.dirname(config) : process.cwd();
+  const rel = specs.map((s) => path.relative(cwd, path.resolve(s)).replace(/\\/g, "/"));
+  const tries = Number(opt("tries", "3"));
+  console.log(`recording ${rel.join(", ")} against the real APIs (a test is saved only from a passing run; up to ${tries} tries)...`);
+  const best = new Map<string, any>();
+  for (let t = 1; t <= tries; t++) {
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), "antei-rec-"));
+    spawnSync(process.platform === "win32" ? "npx.cmd" : "npx", ["playwright", "test", ...rel, "--retries=0", "--workers=1", "--reporter=line"], {
+      cwd, stdio: "ignore", shell: process.platform === "win32", env: { ...process.env, ANTEI_REPLAY: "record", ANTEI_REPLAY_OUT: out },
+    });
+    for (const f of fs.existsSync(out) ? fs.readdirSync(out) : []) {
+      const n = JSON.parse(fs.readFileSync(path.join(out, f), "utf8"));
+      if (n.saved || !best.has(n.title)) best.set(n.title, { ...n, tries: t });
+    }
+    fs.rmSync(out, { recursive: true, force: true });
+    if (best.size && [...best.values()].every((n) => n.saved)) break;
+  }
+  const notes = [...best.values()];
+  if (!notes.length) { console.log(`${c.yel}nothing recorded: do your specs import { test } from "@nancys6549/antei/test"?${c.r}`); process.exit(1); }
+  for (const n of notes) {
+    if (!n.saved) { console.log(`${c.red}✗${c.r} ${n.title}  ${c.dim}${n.reason}${c.r}`); continue; }
+    const red = Object.entries(n.redacted as Record<string, number>);
+    console.log(`${c.grn}✓${c.r} ${n.title}  ${n.entries} response(s) → ${path.relative(process.cwd(), path.join(cwd, n.file))}${n.tries > 1 ? `  ${c.dim}(passed on try ${n.tries})${c.r}` : ""}`);
+    console.log(red.length ? `  ${c.b}scrubbed:${c.r} ${red.map(([k, v]) => `${v} ${k}`).join(", ")}` : `  ${c.dim}no secrets found to scrub${c.r}`);
+  }
+  console.log(`\nnext: antei verify ${specs.join(" ")} --replay   (commit the __recordings__ folder with your tests)`);
 }
 
 function doReport() {
@@ -273,7 +413,9 @@ switch (cmd) {
   case "quarantine": doQuarantine(); break;
   case "scan": doScan(positional[0] || ".", flag("json")); break;
   case "fix": doFix(positional[0] || ".", flag("apply")); break;
-  case "verify": doVerify(); break;
+  case "verify": if (flag("strict")) { doProve().catch((e) => { console.error(e.message || e); process.exit(1); }); } else doVerify(); break;
+  case "replay": doReplay(); break;
+  case "prove": doProve().catch((e) => { console.error(e.message || e); process.exit(1); }); break;
   case "race": doRace().catch((e) => { console.error(e.message || e); process.exit(1); }); break;
   case "report": doReport(); break;
   case "init": doInit(positional[0] || "."); break;

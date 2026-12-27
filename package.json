@@ -1,6 +1,6 @@
 {
   "name": "@nancys6549/antei",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Find, fix and prove flaky Playwright tests, and run them against real staging with risky actions faked: static scan, safe fixes, burn-in proof, shadow mode",
   "bin": {
     "antei": "dist/cli.js"
@@ -13,7 +13,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/scan.test.js test/fix.test.js test/verify.test.js test/ci.test.js test/quarantine.test.js test/race.test.js",
+    "test": "npm run build && node --test test/scan.test.js test/fix.test.js test/verify.test.js test/ci.test.js test/quarantine.test.js test/race.test.js test/redact.test.js test/proof.test.js",
     "prepublishOnly": "npm test"
   },
   "keywords": [
@@ -37,8 +37,8 @@
     "typescript": "^5.6.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.49.0",
-    "@types/node": "^22.0.0"
+    "@types/node": "^22.0.0",
+    "@playwright/test": "^1.49.0"
   },
   "engines": {
     "node": ">=18"

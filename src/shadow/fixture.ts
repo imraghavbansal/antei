@@ -13,6 +13,9 @@
  *                      0..ms, so timing races show up in a few runs instead of hiding.
  *   ANTEI_RACE_PLAN    (`antei race`) every API response is held and released in an order
  *                      antei picks, to find the order that breaks the test.
+ *   ANTEI_REPLAY       (`antei replay record` / `antei verify --replay`) "record" saves the
+ *                      test's API responses next to the spec with secrets scrubbed;
+ *                      "replay" serves them back so flaky third-party APIs can't fail it.
  *   quarantine         tests listed in .antei/quarantine.json (and not expired) are
  *                      skipped with their reason; see `antei quarantine`.
  *
@@ -26,6 +29,7 @@ import { DEFAULT_FIREWALL_CONFIG } from "../guard/types";
 import { activeQuarantine, findQuarantineFile } from "../quarantine";
 import { Controller } from "../race/controller";
 import type { Plan, RunResult } from "../race/types";
+import { recorder, recordingPath, replayer } from "../replay/net";
 
 const racePlan: Plan | null = process.env.ANTEI_RACE_PLAN ? JSON.parse(fs.readFileSync(process.env.ANTEI_RACE_PLAN, "utf8")) : null;
 
@@ -70,6 +74,28 @@ export const test = base.extend<{}>({
         fs.mkdirSync(out, { recursive: true });
         fs.writeFileSync(path.join(out, `run-${index}.json`), JSON.stringify(result));
       }
+      return;
+    }
+    const replayMode = process.env.ANTEI_REPLAY;
+    if (replayMode === "record" || replayMode === "replay") {
+      const file = recordingPath(testInfo.file, testInfo.titlePath.slice(1));
+      const outDir = process.env.ANTEI_REPLAY_OUT;
+      const note = (o: object) => {
+        if (!outDir) return;
+        fs.mkdirSync(outDir, { recursive: true });
+        fs.writeFileSync(path.join(outDir, `${testInfo.testId}-${testInfo.repeatEachIndex}.json`.replace(/[^\w.-]/g, "_")), JSON.stringify({ title: testInfo.titlePath.slice(1).join(" › "), file: path.relative(process.cwd(), file), ...o }));
+      };
+      if (replayMode === "record") {
+        const r = recorder(context, testInfo.titlePath.slice(1).join(" › "));
+        try { await use(page); } finally {
+          if (testInfo.errors.length === 0) { const rec = await r.save(file); note({ saved: true, entries: rec.entries.length, redacted: rec.redacted }); }
+          else { r.discard(); note({ saved: false, reason: "the test failed while recording, so nothing was saved; record again" }); }
+        }
+        return;
+      }
+      if (!fs.existsSync(file)) { note({ missing: true }); return use(page); }
+      const rp = await replayer(context, file);
+      try { await use(page); } finally { await rp.stop(); note({ replayed: rp.hits, misses: rp.misses }); }
       return;
     }
     const shadow = shadowEnabled();
