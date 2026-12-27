@@ -41,7 +41,7 @@ function doScan(dir: string, json: boolean) {
   if (!fs.existsSync(dir)) { console.error(`antei: not found: ${dir}`); process.exit(2); }
   const specs = findSpecs(dir);
   const config = findConfig(fs.statSync(dir).isFile() ? path.dirname(dir) : dir);
-  const configs = [...new Set([...(config ? [config] : []), ...findConfigsWithin(fs.statSync(dir).isFile() ? path.dirname(dir) : dir)])];
+  const configs = [...new Set([...(config ? [config] : []), ...findConfigsWithin(fs.statSync(dir).isFile() ? path.dirname(dir) : dir)].map((p) => path.resolve(p)))];
   const res = scanFiles(specs, configs);
   if (json) { console.log(JSON.stringify({ ...res, config: res.config, configFile: config }, null, 2)); return res; }
   const all = [...res.files.flatMap((f) => f.findings), ...res.config];
