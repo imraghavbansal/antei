@@ -150,6 +150,22 @@ function insideAsync(node: ts.Node): boolean {
   return false;
 }
 
+/** Inside a callback that Playwright re-runs until it passes: expect.poll(fn), expect(fn).toPass(), waitForFunction(fn). */
+function insideRetryCallback(node: ts.Node): boolean {
+  let n: ts.Node | undefined = node.parent;
+  while (n) {
+    if ((ts.isArrowFunction(n) || ts.isFunctionExpression(n)) && n.parent && ts.isCallExpression(n.parent)) {
+      const call = n.parent;
+      const callee = call.expression.getText();
+      if (/(^|\.)(poll|waitForFunction|toPass)$/.test(callee) || /^expect(\.soft)?$/.test(callee)) return true;
+      // expect(fn).toPass(): the callback is expect's argument and .toPass() wraps it
+      if (call.parent && ts.isPropertyAccessExpression(call.parent) && call.parent.name.text === "toPass") return true;
+    }
+    n = n.parent;
+  }
+  return false;
+}
+
 function looksLikePlaywrightReceiver(text: string): boolean {
   return /\b(page|frame|locator|el|element|button|input|link|row|dialog|popup|newPage|context)\w*\b/i.test(text) ||
     /\.(locator|getBy\w+|first|last|nth|filter)\(/.test(text);
@@ -288,6 +304,16 @@ export function scanSource(code: string, file = "spec.ts"): Finding[] {
           } else if (ONE_SHOT[read] && argsOk && (read === "url" || read === "title" ? /page/i.test(on) : notClient)) {
             add("non-retrying-assert", node, `expect(await ${on.split("\n")[0].slice(0, 50)}.${read}()).${method}(...) checks once; use await expect(${read === "url" || read === "title" ? "page" : "locator"}).${ONE_SHOT[read]}`);
           }
+        }
+        // EXPERIMENTAL: expect(await getState(page)).toMatchObject(...): a test helper that reads the page,
+        // called once and compared with a matcher that doesn't retry (tldraw's flaky "select drag" test).
+        // Skipped inside expect.poll / toPass callbacks, where it is re-run on every attempt.
+        if (experimentalEnabled() && (callee === "expect" || callee === "expect.soft") && a0 && ts.isAwaitExpression(a0) && ts.isCallExpression(a0.expression)
+          && ts.isIdentifier(a0.expression.expression) && !ASYNC_MATCHERS.has(method) && !/\.not\./.test(node.getText(sf))
+          && a0.expression.arguments.some((g) => ts.isIdentifier(g) && /^(page|frame|\w*Page)$/.test(g.text))
+          && !insideRetryCallback(node)) {
+          const fn = a0.expression.expression.text;
+          add("non-retrying-assert", node, `expect(await ${fn}(page)).${method}(...) reads the page once through a helper; use await expect.poll(() => ${fn}(page)).${method}(...)`);
         }
       }
 

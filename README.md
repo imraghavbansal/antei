@@ -248,6 +248,8 @@ jobs:
           fail-on: high           # or "none" to only report
 ```
 
+Each new finding also shows on its line in the PR's **Files changed** tab (as a GitHub annotation), and the full table goes in the job summary. PRs that only touch old debt, or no tests at all, pass. Tested on a sample repo: a PR adding 4 patterns failed the check in 2 s; a clean PR and a docs-only PR passed.
+
 Locally: `npx antei ci --base origin/main --fail-on high`.
 
 ## What it finds

@@ -33,3 +33,14 @@ test("markdown and fail threshold", () => {
   assert.match(ciMarkdown({ ...r, added: [] }), /adds no flake-prone/);
   assert.match(ciMarkdown({ ...r, files: [] }), /No Playwright tests changed/);
 });
+
+test("ciAnnotations puts each new finding on its file and line, escaped for GitHub", () => {
+  const { ciAnnotations } = require("../dist/ci");
+  const out = ciAnnotations({ base: "origin/main", files: ["tests/a.spec.ts"], existing: 0, added: [
+    { rule: "hard-sleep", file: "tests/a.spec.ts", line: 10, column: 3, message: "waitForTimeout(500): wait, then 100%", snippet: "", fixable: false, severity: "high", start: 0, end: 0 },
+    { rule: "networkidle", file: "tests/b,c.spec.ts", line: 4, column: 1, message: "networkidle", snippet: "", fixable: false, severity: "medium", start: 0, end: 0 },
+  ] });
+  assert.match(out[0], /^::warning file=tests\/a\.spec\.ts,line=10,title=antei%3A Hard-coded sleep::/);
+  assert.match(out[0], /100%25/);
+  assert.match(out[1], /^::notice file=tests\/b%2Cc\.spec\.ts,line=4,/);
+});

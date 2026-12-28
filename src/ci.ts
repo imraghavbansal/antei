@@ -74,5 +74,18 @@ export function ciMarkdown(r: CiResult): string {
   const why = [...new Set(r.added.map((f) => f.rule))].map((rule) => `- **${RULES[rule].title}:** ${RULES[rule].why}`).join("\n");
   return `${head}\n\n⚠️ This PR adds **${r.added.length}** flake-prone pattern(s):\n\n| Severity | Where | Issue | Detail |\n|---|---|---|---|\n${rows}\n\n${why}\n\n` +
     (r.existing ? `_${r.existing} older issue(s) in these files are not from this PR and are not counted._\n\n` : "") +
-    `Measure a spec with retries off: \`npx antei verify <spec> --repeat 10\``;
+    `Measure a spec with retries off: \`npx @nancys6549/antei verify <spec> --repeat 20\` (each finding is a pattern, not a proven flake)`;
+}
+
+/**
+ * GitHub Actions workflow commands, so each new finding shows on the changed line in the
+ * PR's "Files changed" view. https://docs.github.com/actions/reference/workflow-commands-for-github-actions
+ */
+export function ciAnnotations(r: CiResult): string[] {
+  const esc = (s: string) => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+  const prop = (s: string) => esc(s).replace(/:/g, "%3A").replace(/,/g, "%2C");
+  return r.added.map((f) => {
+    const level = f.severity === "high" ? "warning" : "notice";
+    return `::${level} file=${prop(f.file)},line=${f.line},title=${prop("antei: " + RULES[f.rule].title)}::${esc(f.message + " · " + RULES[f.rule].why)}`;
+  });
 }

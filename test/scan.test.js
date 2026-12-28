@@ -212,3 +212,20 @@ test("an action started on purpose and then observed is not a missing await", ()
   assert.deepStrictEqual(f.filter((x) => !x.intentional).map((x) => x.line), [5, 7]);
   assert.ok(!fixSource(code).fixed.includes('await page.goto("/broken")'));
 });
+
+test("experimental: a helper that reads the page once is flagged only with ANTEI_EXPERIMENTAL", () => {
+  const code = [
+    'import { test, expect } from "@playwright/test";',
+    'test("a", async ({ page }) => {',
+    '  expect(await getState(page)).toMatchObject({ path: "select.brushing" });',
+    '  await expect.poll(() => getState(page)).toMatchObject({ path: "x" });',
+    '  await expect(async () => { expect(await getState(page)).toBe(1); }).toPass();',
+    '  expect(await getState(page)).not.toBe(2);',
+    '  expect(await sum(1, 2)).toBe(3);',
+    "});",
+  ].join("\n");
+  const helper = (fs) => fs.filter((f) => /through a helper/.test(f.message)).map((f) => f.line);
+  assert.deepStrictEqual(helper(scanSource(code, "x.spec.ts")), []);
+  process.env.ANTEI_EXPERIMENTAL = "1";
+  try { assert.deepStrictEqual(helper(scanSource(code, "x.spec.ts")), [3]); } finally { delete process.env.ANTEI_EXPERIMENTAL; }
+});

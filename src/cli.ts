@@ -2,7 +2,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import { findConfig, findConfigsWithin, findSpecs } from "./files";
-import { ciMarkdown, failsAt, runCi } from "./ci";
+import { ciAnnotations, ciMarkdown, failsAt, runCi } from "./ci";
 import { fixSource, unifiedDiff } from "./fix";
 import * as Q from "./quarantine";
 import { renderReport } from "./report";
@@ -490,6 +490,7 @@ function doCi() {
   const res = runCi(process.cwd(), base);
   const md = ciMarkdown(res);
   console.log(md);
+  if (process.env.GITHUB_ACTIONS === "true") for (const a of ciAnnotations(res)) console.log(a);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n");
   const out = opt("out");
   if (out) fs.writeFileSync(out, md + "\n");

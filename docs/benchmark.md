@@ -143,3 +143,12 @@ On Immich's own web suite, antei's stress mode **did not reproduce** a real inte
 ## Real-app test (tldraw, 3 fresh cases)
 
 antei's stress runs reproduced each documented failure as often as plain Playwright with retries off (Fisher p = 0.22–0.62). The scan found the cause fully in 0 of 3 and partly in 1. The maintainers' fixes held on fresh runs (0 failures in 100–200 runs per condition). Full scorecard: [real-app-tldraw.md](real-app-tldraw.md).
+
+## Experimental: helpers that read the page once
+
+`expect(await getState(page)).toMatchObject(...)`: a test helper reads the page once and a non-retrying matcher compares it. This was the cause of the rare race in tldraw case A that the default scan missed.
+
+- **Recall (development data):** on tldraw case A it now flags line 63, the line the maintainers fixed.
+- **Fresh repos never used for tuning** (AFFiNE, Rocket.Chat, NocoDB, 28 Dec 2026): 306 findings, all in AFFiNE, and 189 of them are snapshot captures (`toMatchSnapshot`). A sample of the rest matched the pattern as described (e.g. `expect(await getSelectedBoundCount(page)).toBe(0)` after a click), but whether each one is flaky depends on the app.
+- **Decision:** too noisy for default. It stays behind `--experimental` until a team confirms it finds flakes they care about.
+
