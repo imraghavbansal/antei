@@ -69,17 +69,29 @@ export function appendHistory(cwd: string, entry: HistoryEntry): string {
 }
 
 /** Reads the history; lines that don't parse are skipped and counted, never fatal. */
-export function loadHistory(cwd: string): { entries: HistoryEntry[]; skipped: number } {
+/** A line written by this version of antei, with every field the analysis reads. */
+function validEntry(e: any): e is HistoryEntry {
+  return !!e && e.v === 1 && typeof e.when === "string" && !!e.conditions && typeof e.conditions === "object"
+    && !!e.revision && typeof e.revision === "object" && Array.isArray(e.tests)
+    && e.tests.every((t: any) => t && typeof t.id === "string" && typeof t.runs === "number" && typeof t.passed === "number"
+      && typeof t.failed === "number" && (!t.signatures || typeof t.signatures === "object"));
+}
+
+export function loadHistory(cwd: string): { entries: HistoryEntry[]; skipped: number; newer: number } {
   const f = historyFile(cwd);
-  if (!fs.existsSync(f)) return { entries: [], skipped: 0 };
-  let skipped = 0;
+  if (!fs.existsSync(f)) return { entries: [], skipped: 0, newer: 0 };
+  let skipped = 0, newer = 0;
   const entries: HistoryEntry[] = [];
   for (const line of fs.readFileSync(f, "utf8").split("\n")) {
     if (!line.trim()) continue;
-    try { const e = JSON.parse(line); if (e && e.v === 1 && Array.isArray(e.tests)) entries.push(e); else skipped++; } catch { skipped++; }
+    try {
+      const e = JSON.parse(line);
+      if (validEntry(e)) entries.push(e);
+      else { skipped++; if (e && typeof e.v === "number" && e.v > 1) newer++; }
+    } catch { skipped++; }
   }
   entries.sort((a, b) => a.when.localeCompare(b.when));
-  return { entries, skipped };
+  return { entries, skipped, newer };
 }
 
 const condKey = (c: Conditions) => `workers=${c.workers || 1} stress=${c.stressMs || 0} shadow=${!!c.shadow} replay=${!!c.replay}`;
@@ -93,7 +105,7 @@ export type TestHistory = {
   /** latest run vs the most recent matching run that had failures (when that isn't the previous one) */
   sinceLastFailing?: { comparedWith: string; comparedCommit: string | null; verdict: Verdict["verdict"]; reason: string; pValue: number; suggestRuns?: number };
   /** failure signatures seen in 2 or more recorded runs */
-  recurring: { signature: string; runsSeenIn: number; failures: number; firstSeen: string; lastSeen: string }[];
+  recurring: { signature: string; runsSeenIn: number; failures: number; firstSeen: string; lastSeen: string; inLatest: boolean; latestRuns: number }[];
 };
 
 export function analyzeHistory(entries: HistoryEntry[], filter?: string): TestHistory[] {
@@ -144,7 +156,10 @@ export function analyzeHistory(entries: HistoryEntry[], filter?: string): TestHi
       g.runsSeenIn++; g.failures += n; g.lastSeen = e.when;
       sig.set(s, g);
     }
-    const recurring = [...sig.entries()].filter(([, g]) => g.runsSeenIn >= 2).map(([signature, g]) => ({ signature, ...g })).sort((a, b) => b.failures - a.failures);
+    const lastEntry = list[list.length - 1];
+    const recurring = [...sig.entries()].filter(([, g]) => g.runsSeenIn >= 2)
+      .map(([signature, g]) => ({ signature, ...g, inLatest: (lastEntry.t.signatures[signature] || 0) > 0, latestRuns: lastEntry.t.runs }))
+      .sort((a, b) => b.failures - a.failures);
     out.push({ id, file: first.file, title: first.title, runs, latest, ...(sinceLastFailing ? { sinceLastFailing } : {}), recurring });
   }
   return out.sort((a, b) => a.file.localeCompare(b.file) || a.title.localeCompare(b.title));
@@ -152,24 +167,26 @@ export function analyzeHistory(entries: HistoryEntry[], filter?: string): TestHi
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const day = (iso: string) => iso.slice(0, 16).replace("T", " ");
+const secs = (x: number) => x >= 60 ? `${Math.floor(x / 60)}m ${Math.round(x % 60)}s` : `${Math.round(x * 10) / 10}s`;
 
-export function historyMarkdown(h: TestHistory[], skipped = 0): string {
+export function historyMarkdown(h: TestHistory[], skipped = 0, newer = 0): string {
   const L: string[] = ["### antei reliability history", ""];
   if (!h.length) return L.concat(["No recorded runs yet. Record one with `antei verify <spec> --repeat 20 --record`."]).join("\n");
   for (const t of h) {
-    L.push(`**${t.title}** · \`${t.file}\``, "", "| When (UTC) | Commit | Conditions | Passed | 95% range |", "|---|---|---|---|---|");
-    for (const r of t.runs) L.push(`| ${day(r.when)} | ${r.commit ? "`" + r.commit.slice(0, 7) + "`" : "no git"}${r.specsEdited ? " (spec edited)" : ""} | ${r.conditions.replace(/ stress=0| shadow=false| replay=false/g, "")} | ${r.passed}/${r.runs} | ${pct(r.interval95[0])}–${pct(r.interval95[1])} |`);
-    L.push("");
+    L.push(`**${t.title}** · \`${t.file}\``, "", "| When (UTC) | Commit | Conditions | Passed | 95% range | Test time |", "|---|---|---|---|---|---|");
+    for (const r of t.runs) L.push(`| ${day(r.when)} | ${r.commit ? "`" + r.commit.slice(0, 7) + "`" : "no git"}${r.specsEdited ? " (spec edited)" : ""} | ${r.conditions.replace(/ stress=0| shadow=false| replay=false/g, "")} | ${r.passed}/${r.runs} | ${pct(r.interval95[0])}–${pct(r.interval95[1])} | ${secs(r.seconds)} |`);
+    const total = t.runs.reduce((a, r) => a + r.runs, 0), time = t.runs.reduce((a, r) => a + r.seconds, 0);
+    L.push(`${t.runs.length} recorded run(s), ${total} test run(s), ${secs(time)} of test time.`, "");
     if (t.latest && "verdict" in t.latest) L.push(`Latest run vs the previous ${t.latest.conditions.replace(/ stress=0| shadow=false| replay=false/g, "")} run (${t.latest.comparedCommit ? "`" + t.latest.comparedCommit.slice(0, 7) + "`, " : ""}${day(t.latest.comparedWith)}): **${t.latest.verdict}**: ${t.latest.reason}${t.latest.suggestRuns ? ` Try --repeat ${t.latest.suggestRuns} on both.` : ""}`, "");
     else if (t.latest) L.push(`Latest run not compared: ${t.latest.notCompared}`, "");
     if (t.sinceLastFailing) L.push(`Latest run vs the last matching run with failures (${t.sinceLastFailing.comparedCommit ? "`" + t.sinceLastFailing.comparedCommit.slice(0, 7) + "`, " : ""}${day(t.sinceLastFailing.comparedWith)}): **${t.sinceLastFailing.verdict}**: ${t.sinceLastFailing.reason}${t.sinceLastFailing.suggestRuns ? ` Try --repeat ${t.sinceLastFailing.suggestRuns} on both.` : ""}`, "");
     if (t.recurring.length) {
       L.push("Recurring failures (seen in 2+ recorded runs):");
-      for (const g of t.recurring.slice(0, 5)) L.push(`- ${g.failures}× in ${g.runsSeenIn} runs, last ${day(g.lastSeen)}: \`${g.signature.replace(/`/g, "'")}\``);
+      for (const g of t.recurring.slice(0, 5)) L.push(`- ${g.failures}× in ${g.runsSeenIn} runs, last ${day(g.lastSeen)}, ${g.inLatest ? "**still seen in the latest run**" : `not seen in the latest run (${g.latestRuns} runs, which doesn't prove it's gone)`}: \`${g.signature.replace(/`/g, "'")}\``);
       L.push("");
     }
   }
   L.push("_Runs are retries-off samples. A pass rate from 20 runs has a wide range (the 95% column), and 0 failures doesn't mean never fails. Runs are compared only when workers, stress, shadow and replay match._");
-  if (skipped) L.push("", `_${skipped} unreadable line(s) in .antei/history.jsonl were skipped._`);
+  if (skipped) L.push("", `_${skipped} line(s) in .antei/history.jsonl were skipped${newer ? `, ${newer} of them written by a newer antei (update with npm i -D @nancys6549/antei@latest)` : " (unreadable or missing fields)"}._`);
   return L.join("\n");
 }

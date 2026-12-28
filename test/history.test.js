@@ -88,3 +88,16 @@ test("after a fix holds, history says both latest runs were clean and still comp
   assert.strictEqual(h.sinceLastFailing.comparedWith, "2027-01-01T10:00:00Z");
   assert.match(historyMarkdown([h]), /last matching run with failures/);
 });
+
+test("a recurring failure says whether the latest run still saw it", () => {
+  const d = tmp();
+  appendHistory(d, entryFromRun(run("a", 10, 20, 1, undefined, "2027-01-01T10:00:00Z"), d));
+  appendHistory(d, entryFromRun(run("b", 12, 20, 1, undefined, "2027-01-01T10:01:00Z"), d));
+  let [h] = analyzeHistory(loadHistory(d).entries);
+  assert.strictEqual(h.recurring[0].inLatest, true);
+  assert.match(historyMarkdown([h]), /still seen in the latest run/);
+  appendHistory(d, entryFromRun(run("c", 20, 20, 1, undefined, "2027-01-01T10:02:00Z"), d));
+  [h] = analyzeHistory(loadHistory(d).entries);
+  assert.strictEqual(h.recurring[0].inLatest, false);
+  assert.match(historyMarkdown([h]), /not seen in the latest run \(20 runs, which doesn't prove it's gone\)/);
+});

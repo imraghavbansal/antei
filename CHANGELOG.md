@@ -1,6 +1,20 @@
 # Changelog
 
-## 0.4.4 (released 28 Dec 2026)
+## 0.4.5 (released 28 Dec 2026)
+
+- **Options are checked before anything runs.**
+  - A mistyped option (`--repat 5`) now stops with "Did you mean --repeat?". Before, it was ignored, ran the default 10x and overwrote the saved result.
+  - `--repeat`, `--workers`, `--tries`, `--budget` and `--days` must be whole numbers of at least 1. `--repeat 0` used to save a 1-run baseline, and `--repeat abc` printed "NaNx".
+  - Options that need a value (`--out`, `--md`, `--label`, `-g`...) say so when it's missing.
+- **`antei verify -g "title"`** runs only matching tests (Playwright's `--grep`). It used to be silently ignored. A title that matches nothing stops with "no test ran", and nothing is saved.
+- **Unwritable output paths** for `--out` / `--md` (missing folder, no permission) give a one-line reason and exit 2, instead of a stack trace.
+- **History doesn't crash on bad lines.** Lines with missing fields are skipped and counted. Lines written by a newer antei are named, with the update command. Before, an incomplete line crashed `antei history`.
+- **History shows time and whether a failure is still there.**
+  - A Test time column, plus a total per test: recorded runs, test runs, test time.
+  - Each recurring failure says whether the latest run still saw it ("not seen in the latest run (20 runs, which doesn't prove it's gone)").
+  - `--json` adds `newerFormatLines`, and `recurring[].inLatest` / `latestRuns`.
+
+
 
 - **Follows page-object helpers before flagging a read.** If the line right before a read-once check awaits a helper such as `n8n.dataTableDetails.search('a')`, and that helper waits for the page (waitForResponse, locator.waitFor, a web-first expect, or another helper of its own class that does), the read isn't flagged.
   - antei indexes the non-spec files under the Playwright config's folder, capped at 3,000 files, and only when a scan has a possible read-once finding.

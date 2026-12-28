@@ -197,6 +197,7 @@ npx antei verify tests/status.spec.ts --repeat 20 --workers 4 --record  # same c
 npx antei history                       # every recorded run per test, latest vs previous matching run, recurring failures
 npx antei history status --md pr.md     # the same for one test, as Markdown for the PR
 npx antei history --json                # for scripts
+npx antei verify tests/status.spec.ts -g "status becomes ready" --repeat 20 --record   # one test only
 ```
 
 This is what it printed for `examples/starter` (one flaky test, fixed between the 2nd and 3rd run):
@@ -218,7 +219,8 @@ Recurring failures (seen in 2+ recorded runs):
 - **Two comparisons.** The latest run is compared with the previous matching run, and, once that one was clean too, with the last matching run that had failures, which is usually the before-the-fix run.
 - **The range column is the honesty.** 20/20 means the pass rate is likely somewhere between 84% and 100%, not exactly 100%, and 0 failures doesn't mean it never fails.
 - **Small samples stay INCONCLUSIVE.** If the runs are too small to tell, the verdict is INCONCLUSIVE with a suggested `--repeat`.
-- **Recurring failures** are failure signatures seen in 2 or more recorded runs. They're a lead, not a diagnosis.
+- **Recurring failures** are failure signatures seen in 2 or more recorded runs. Each one says whether the latest run still saw it. A failure missing from the latest run isn't proven gone, just not seen in that many runs. They're a lead, not a diagnosis.
+- **Time**: each run shows its total test time, and each test shows recorded runs, test runs and test time in total.
 - **What it doesn't track:** the browser version, the app's own version, or CI machine load. If those changed between runs, a difference can come from them rather than from the test.
 
 ## Prove it: one strict gate for the PR

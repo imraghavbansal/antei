@@ -38,7 +38,7 @@ const HELP = `antei: find, fix and prove flaky Playwright tests
                                      antei tries its own safe fix first, rejects unsafe AI fixes (removed
                                      tests, new sleeps, retries, skips), confirms on fresh runs and saves
                                      the fix for review; --apply writes it only if the verdict is SUPPORTED
-  antei verify <spec...> [--repeat 10] [--workers 1] [--json] [--record] [--label before|after] [--project name] [--shadow] [--stress [ms]]
+  antei verify <spec...> [-g "title"] [--repeat 10] [--workers 1] [--json] [--record] [--label before|after] [--project name] [--shadow] [--stress [ms]]
                                      run just these specs N times with retries off and save the result
                                      --shadow: fake risky requests (checkout, payment, delete, send...)
                                      so tests can hit real staging with nothing real happening
@@ -84,6 +84,66 @@ const opt = (name: string, def?: string) => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith("--") ? argv[i + 1] : def;
 };
+// Catch typos before anything runs: an ignored --repat 5 would silently run 10x and overwrite the saved result.
+const KNOWN_FLAGS = ["ai", "apply", "base", "budget", "check", "days", "dry", "fail-on", "json", "label", "md", "model", "name", "no-offer",
+  "no-race", "out", "owner", "project", "reason", "record", "repeat", "replay", "seed", "shadow", "stress", "strict", "tries", "workers",
+  "experimental", "help", "version"];
+function closest(word: string, words: string[]): string | null {
+  const dist = (a: string, b: string) => {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[a.length][b.length];
+  };
+  let best: string | null = null, bestD = 3;
+  for (const w of words) { const x = dist(word, w); if (x < bestD) { bestD = x; best = w; } }
+  return best;
+}
+export function checkArgs(args: string[]): string | null {
+  for (const a of args.slice(1)) {
+    if (!a.startsWith("--")) continue;
+    const name = a.slice(2).split("=")[0];
+    if (!KNOWN_FLAGS.includes(name)) {
+      const near = closest(name, KNOWN_FLAGS);
+      return `unknown option --${name}${near ? `. Did you mean --${near}?` : ""}\n  nothing was run. See all options: antei --help`;
+    }
+  }
+  const int = (name: string, min: number) => {
+    const i = args.indexOf(`--${name}`);
+    if (i < 0) return null;
+    const v = args[i + 1];
+    if (v === undefined || v.startsWith("--") || !/^\d+$/.test(v) || Number(v) < min)
+      return `--${name} needs a whole number${min > 0 ? ` of at least ${min}` : ""}, got ${v === undefined || v.startsWith("--") ? "nothing" : `"${v}"`}\n  nothing was run.`;
+    return null;
+  };
+  for (const [n, min] of [["repeat", 1], ["workers", 1], ["tries", 1], ["budget", 1], ["days", 1], ["seed", 0]] as const) {
+    const err = int(n, min); if (err) return err;
+  }
+  const g = args.indexOf("-g");
+  if (g >= 0 && (!args[g + 1] || args[g + 1].startsWith("-"))) return `-g needs a test title to match, e.g. -g "checkout"\n  nothing was run.`;
+  for (const n of ["out", "md", "label", "project", "base", "name", "reason", "owner", "model"]) {
+    const i = args.indexOf(`--${n}`);
+    if (i >= 0 && (!args[i + 1] || args[i + 1].startsWith("--"))) return `--${n} needs a value\n  nothing was run.`;
+  }
+  return null;
+}
+{
+  const err = argv[0] && !argv[0].startsWith("-") ? checkArgs(argv) : null;
+  if (err) { console.error(`antei ${argv[0]}: ${err}`); process.exit(2); }
+}
+
+/** Write a file the user asked for, or explain why it can't be written (no stack trace). */
+function writeOut(file: string, content: string, flagName = "out") {
+  try { fs.writeFileSync(file, content); }
+  catch (e: any) {
+    const dir = path.dirname(path.resolve(file));
+    const why = e.code === "ENOENT" ? `the folder ${dir} doesn't exist` : e.code === "EACCES" || e.code === "EPERM" ? `no permission to write in ${dir}` : e.code === "EISDIR" ? `${file} is a folder` : String(e.message || e);
+    console.error(`antei: can't write ${file}: ${why}\n  pick another path, e.g. --${flagName} ./${path.basename(file) || "report.md"}`);
+    process.exit(2);
+  }
+}
+
 const positional = (() => {
   const out: string[] = [];
   for (let i = 1; i < argv.length; i++) {
@@ -176,7 +236,9 @@ function doVerify() {
   const workers = Number(opt("workers", "1"));
   let run: ReturnType<typeof runVerify>;
   try {
-    run = runVerify({ cwd, specs: rel.filter((r) => !/^\d+$/.test(r)), repeat, label, project: opt("project"), workers, shadow: flag("shadow"), stress, replay: flag("replay"), replayOut });
+    const gi = argv.indexOf("-g");
+    const extra = gi >= 0 ? ["--grep", argv[gi + 1]] : [];
+    run = runVerify({ cwd, specs: rel.filter((r) => !/^\d+$/.test(r)), repeat, label, project: opt("project"), workers, shadow: flag("shadow"), stress, replay: flag("replay"), replayOut, extra });
   } catch (e: any) {
     // Playwright stopped before writing results: a bad --project, a broken config, a syntax error...
     const msg = String(e.message || e).replace(/^Playwright produced no JSON report\.\n?/, "").replace(/\x1b\[[0-9;]*m/g, "").trim().split("\n").filter((l) => l.trim() && !/^\s*at /.test(l)).slice(0, 6).map((l) => "  " + l.trim()).join("\n");
@@ -468,7 +530,7 @@ function doReport() {
   const rel = <T extends { file: string }>(x: T): T => ({ ...x, file: path.relative(cwd, x.file).replace(/\\/g, "/") });
   const scan = { ...raw, files: raw.files.map((f) => ({ ...rel(f), findings: f.findings.map(rel) })), config: raw.config.map(rel) };
   const out = opt("out", path.join(cwd, "flake-proof.html"))!;
-  fs.writeFileSync(out, renderReport({ project: path.basename(cwd), scan, before, after, races }));
+  writeOut(out, renderReport({ project: path.basename(cwd), scan, before, after, races }));
   console.log(`wrote ${path.relative(process.cwd(), out) || out}`);
 }
 
@@ -491,12 +553,12 @@ function doAudit(dir: string) {
   if (flag("json")) {
     const json = JSON.stringify(firstLookJson(dir, r), null, 2) + "\n";
     const out = opt("out");
-    if (out) fs.writeFileSync(out, json);
+    if (out) writeOut(out, json);
     else process.stdout.write(json);
     return;
   }
   const out = opt("out", "antei-first-look.md")!;
-  fs.writeFileSync(out, r.markdown + "\n");
+  writeOut(out, r.markdown + "\n");
   console.log(`${r.specs} spec file(s), ${r.findings} finding(s), ${r.ms} ms`);
   if (r.top[0]) console.log(`top finding: ${RULES[r.top[0].rule].title} at ${path.relative(process.cwd(), r.top[0].file)}:${r.top[0].line}`);
   console.log(`${c.grn}wrote ${out}${c.r}  ${c.dim}(read it before sending: every item is a pattern, not a proven flake)${c.r}`);
@@ -513,17 +575,17 @@ function doAudit(dir: string) {
 function doHistory(filter?: string) {
   const config = findConfig(process.cwd());
   const cwd = config ? path.dirname(config) : process.cwd();
-  const { entries, skipped } = loadHistory(cwd);
+  const { entries, skipped, newer } = loadHistory(cwd);
   if (!entries.length) {
     console.error(`antei history: nothing recorded yet in ${path.relative(process.cwd(), historyFile(cwd)) || historyFile(cwd)}\n  record a run: antei verify <spec> --repeat 20 --record`);
     process.exit(2);
   }
   const h = analyzeHistory(entries, filter);
   if (!h.length) { console.error(`antei history: no recorded test matches "${filter}"`); process.exit(2); }
-  if (flag("json")) { process.stdout.write(JSON.stringify({ schemaVersion: 1, recordedRuns: entries.length, skippedLines: skipped, tests: h }, null, 2) + "\n"); return; }
-  const md = historyMarkdown(h, skipped);
+  if (flag("json")) { process.stdout.write(JSON.stringify({ schemaVersion: 1, recordedRuns: entries.length, skippedLines: skipped, newerFormatLines: newer, tests: h }, null, 2) + "\n"); return; }
+  const md = historyMarkdown(h, skipped, newer);
   const out = opt("md");
-  if (out) { fs.writeFileSync(out, md + "\n"); console.log(`wrote ${out}`); return; }
+  if (out) { writeOut(out, md + "\n", "md"); console.log(`wrote ${out}`); return; }
   console.log(md);
 }
 
@@ -589,7 +651,7 @@ function doCi() {
   if (process.env.GITHUB_ACTIONS === "true") for (const a of ciAnnotations(res)) console.log(a);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n");
   const out = opt("out");
-  if (out) fs.writeFileSync(out, md + "\n");
+  if (out) writeOut(out, md + "\n");
   if (failOn !== "none" && failsAt(res, failOn)) {
     console.error(`\nantei: failing because this PR adds ${failOn}-severity issues (--fail-on ${failOn})`);
     process.exit(1);
