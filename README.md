@@ -181,6 +181,46 @@ npx antei replay check        # in CI: fails if any recording still contains a s
 
 On the demo pricing page (its rates API returns 503 about 30% of the time): **6/10 runs passed live, 10/10 with replay** (p = 0.04 with 10 runs each, so only just past chance), **and 3.7x faster** (27.6 s → 7.5 s). The recording keeps the data the test needs (`"inr": 83.5`) and has `[REDACTED]` where the key, token and email were.
 
+## History: the same test, run after run
+
+Add `--record` to any `verify` and the result is appended to `.antei/history.jsonl`, one line per run. Each line holds:
+- the commit, and whether the spec had uncommitted edits
+- the conditions (workers, stress, shadow, replay)
+- pass and fail counts, failure signatures and time per test
+
+Nothing leaves your machine. Commit the file if your team wants a shared record, or add it to `.gitignore`.
+
+```bash
+npx antei verify tests/status.spec.ts --repeat 20 --record              # before
+npx antei verify tests/status.spec.ts --repeat 20 --workers 4 --record  # same commit, CI-like parallelism
+# fix the test, then the same two commands again
+npx antei history                       # every recorded run per test, latest vs previous matching run, recurring failures
+npx antei history status --md pr.md     # the same for one test, as Markdown for the PR
+npx antei history --json                # for scripts
+```
+
+This is what it printed for `examples/starter` (one flaky test, fixed between the 2nd and 3rd run):
+
+```
+| When (UTC)       | Commit                  | Conditions | Passed | 95% range |
+| 2026-12-28 10:05 | `92bfd20`               | workers=1  | 10/20  | 30%–70%   |
+| 2026-12-28 10:05 | `92bfd20`               | workers=4  | 9/20   | 26%–66%   |
+| 2026-12-28 10:05 | `92bfd20` (spec edited) | workers=1  | 20/20  | 84%–100%  |
+| 2026-12-28 10:05 | `fc987d0`               | workers=4  | 20/20  | 84%–100%  |
+
+Latest run vs the previous workers=4 run (`92bfd20`, 2026-12-28 10:05): **SUPPORTED**: 9/20 → 20/20 …
+Recurring failures (seen in 2+ recorded runs):
+- 21× in 2 runs: `expect(received).toBe(expected) … Received: "Loading..."`
+```
+
+**How to read it:**
+- **Only matching runs are compared.** Runs with different workers, stress, shadow or replay settings are never compared; antei says which setting differs.
+- **Two comparisons.** The latest run is compared with the previous matching run, and, once that one was clean too, with the last matching run that had failures, which is usually the before-the-fix run.
+- **The range column is the honesty.** 20/20 means the pass rate is likely somewhere between 84% and 100%, not exactly 100%, and 0 failures doesn't mean it never fails.
+- **Small samples stay INCONCLUSIVE.** If the runs are too small to tell, the verdict is INCONCLUSIVE with a suggested `--repeat`.
+- **Recurring failures** are failure signatures seen in 2 or more recorded runs. They're a lead, not a diagnosis.
+- **What it doesn't track:** the browser version, the app's own version, or CI machine load. If those changed between runs, a difference can come from them rather than from the test.
+
 ## Prove it: one strict gate for the PR
 
 ```

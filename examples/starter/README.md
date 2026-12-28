@@ -16,3 +16,12 @@ await expect(page.locator("#status")).toHaveText("Ready");
 ```
 
 and run the same `verify` command again. You should get SUPPORTED. If the "before" run happened to fail only rarely, the verdict is INCONCLUSIVE: rerun both with `--repeat 30`.
+
+Keep a record across changes (local only, `.antei/history.jsonl`):
+
+```
+npx antei verify tests/status.spec.ts --repeat 20 --record      # before the fix
+npx antei verify tests/status.spec.ts --repeat 20 --record      # after the fix
+npx antei history                                                # both runs, the verdict, recurring failures
+```
+

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- **Local reliability history.**
+  - `antei verify … --record` appends each run to `.antei/history.jsonl`: commit, spec edits, conditions, per-test counts, failure signatures and time.
+  - `antei history [file or title]` shows:
+    - every recorded run per test, with 95% ranges
+    - a verdict for the latest run against the previous run under the same conditions, and when there is none, which setting differs
+    - a verdict against the last matching run that had failures, when that isn't the previous run
+    - failure signatures seen in 2 or more runs
+  - `--md file` writes the same as a PR summary, and `--json` prints it.
+  - Unreadable lines are skipped and counted. Nothing is uploaded.
+- With `--record`, `verify` no longer prints a confusing INCONCLUSIVE against a saved "before" made under other conditions. It points to `antei history` instead.
+- It reuses verify's failure signatures, the stats verdict, interval and condition matching.
+
+
 ## 0.3.4 (not yet published)
 
 What 0.3.3 on npm is missing. npm's 0.3.3 was published from commit `323e4eb`, before the beta-readiness commit `89f445e`. This release ships that commit plus the onboarding changes below.

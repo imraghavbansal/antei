@@ -12,3 +12,4 @@ export type { FirewallConfig, DecisionEvent, ShadowAction } from "./guard/types"
 export { runCi, ciMarkdown, addedLines, failsAt } from "./ci";
 export * as quarantine from "./quarantine";
 export { buildFirstLook } from "./firstlook";
+export { analyzeHistory, entryFromRun, historyMarkdown, loadHistory } from "./history";

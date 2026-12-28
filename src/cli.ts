@@ -17,9 +17,10 @@ import { spawnSync } from "child_process";
 import { findLeaks } from "./replay/redact";
 import * as os from "os";
 import { aiFix, providerFromEnv } from "./aifix";
-import { verdict as statVerdict, verdictLine, failureUpperBound } from "./stats";
+import { verdict as statVerdict, verdictLine, failureUpperBound, sameConditions } from "./stats";
 import { conditionsOf, signatures } from "./verify";
 import { verifyJson } from "./summary";
+import { analyzeHistory, appendHistory, entryFromRun, historyFile, historyMarkdown, loadHistory } from "./history";
 import { checkProof, makeProof, proofMarkdown, sha256, type Proof } from "./proof";
 
 const HELP = `antei: find, fix and prove flaky Playwright tests
@@ -37,7 +38,7 @@ const HELP = `antei: find, fix and prove flaky Playwright tests
                                      antei tries its own safe fix first, rejects unsafe AI fixes (removed
                                      tests, new sleeps, retries, skips), confirms on fresh runs and saves
                                      the fix for review; --apply writes it only if the verdict is SUPPORTED
-  antei verify <spec...> [--repeat 10] [--workers 1] [--json] [--label before|after] [--project name] [--shadow] [--stress [ms]]
+  antei verify <spec...> [--repeat 10] [--workers 1] [--json] [--record] [--label before|after] [--project name] [--shadow] [--stress [ms]]
                                      run just these specs N times with retries off and save the result
                                      --shadow: fake risky requests (checkout, payment, delete, send...)
                                      so tests can hit real staging with nothing real happening
@@ -68,6 +69,9 @@ const HELP = `antei: find, fix and prove flaky Playwright tests
                                      park a flaky test with an owner and an end date; tests imported
                                      from "@nancys6549/antei/test" are skipped until then; \`check\` fails CI once
                                      an entry has expired, so parked tests can't be forgotten
+  antei history [file or title] [--json] [--md pr-summary.md]
+                                     every run recorded with verify --record (.antei/history.jsonl): pass
+                                     rates with ranges, latest vs the last matching run, recurring failures
   antei report [--out flake-proof.html]
                                      self-contained before/after report from your verify runs
 `;
@@ -83,7 +87,7 @@ const opt = (name: string, def?: string) => {
 const positional = (() => {
   const out: string[] = [];
   for (let i = 1; i < argv.length; i++) {
-    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project", "base", "fail-on", "reason", "owner", "days", "budget", "workers", "seed", "tries", "model", "name"].includes(argv[i].slice(2))) i++; continue; }
+    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project", "base", "fail-on", "reason", "owner", "days", "budget", "workers", "seed", "tries", "model", "name", "md"].includes(argv[i].slice(2))) i++; continue; }
     if (argv[i] === "-g") { i++; continue; }
     out.push(argv[i]);
   }
@@ -188,6 +192,11 @@ function doVerify() {
     process.exit(2);
   }
   const file = saveRun(cwd, run);
+  if (flag("record")) {
+    const version = (() => { try { return require("../package.json").version; } catch { return undefined; } })();
+    const h = appendHistory(cwd, entryFromRun(run, cwd, version));
+    (flag("json") ? console.error : console.log)(`${c.dim}recorded in ${path.relative(process.cwd(), h)} (see: antei history)${c.r}`);
+  }
   if (flag("json")) {
     const prior = label === "after" ? loadRun(cwd, "before") : null;
     process.stdout.write(JSON.stringify(verifyJson(run, prior), null, 2) + "\n");
@@ -219,7 +228,11 @@ function doVerify() {
     const tb = totals(prior);
     const v = statVerdict({ passed: tb.passed, runs: tb.runs }, { passed: t.passed, runs: t.runs }, conditionsOf(prior), conditionsOf(run));
     const col = v.verdict === "SUPPORTED" ? c.grn : v.verdict === "REJECTED" ? c.red : c.yel;
-    console.log(`\n${col}${c.b}${v.verdict}${c.r} ${verdictLine(v).slice(v.verdict.length + 2)}`);
+    const mismatch = sameConditions(conditionsOf(prior), conditionsOf(run));
+    if (mismatch && flag("record")) {
+      // the saved "before" was made differently; history compares each run with the last matching one
+      console.log(`\n${c.dim}not compared with the saved "before" (${mismatch}). Recorded runs are compared under matching conditions: antei history${c.r}`);
+    } else console.log(`\n${col}${c.b}${v.verdict}${c.r} ${verdictLine(v).slice(v.verdict.length + 2)}`);
     const sigBefore = signatures(prior.tests).map((g) => g.signature), sigAfter = signatures(run.tests);
     const fresh = sigAfter.filter((g) => !sigBefore.includes(g.signature));
     const gone = sigBefore.filter((sg) => !sigAfter.some((g) => g.signature === sg));
@@ -497,6 +510,23 @@ function doAudit(dir: string) {
   console.log(`  ${run} fix ${dir}    see the exact replacement for each finding`);
 }
 
+function doHistory(filter?: string) {
+  const config = findConfig(process.cwd());
+  const cwd = config ? path.dirname(config) : process.cwd();
+  const { entries, skipped } = loadHistory(cwd);
+  if (!entries.length) {
+    console.error(`antei history: nothing recorded yet in ${path.relative(process.cwd(), historyFile(cwd)) || historyFile(cwd)}\n  record a run: antei verify <spec> --repeat 20 --record`);
+    process.exit(2);
+  }
+  const h = analyzeHistory(entries, filter);
+  if (!h.length) { console.error(`antei history: no recorded test matches "${filter}"`); process.exit(2); }
+  if (flag("json")) { process.stdout.write(JSON.stringify({ schemaVersion: 1, recordedRuns: entries.length, skippedLines: skipped, tests: h }, null, 2) + "\n"); return; }
+  const md = historyMarkdown(h, skipped);
+  const out = opt("md");
+  if (out) { fs.writeFileSync(out, md + "\n"); console.log(`wrote ${out}`); return; }
+  console.log(md);
+}
+
 function doQuarantine() {
   const sub = positional[0];
   const config = findConfig(process.cwd());
@@ -578,6 +608,7 @@ switch (cmd) {
   case "report": doReport(); break;
   case "init": doInit(positional[0] || "."); break;
   case "audit": doAudit(positional[0] || "."); break;
+  case "history": doHistory(positional[0]); break;
   case undefined: case "-h": case "--help": case "help": console.log(HELP); break;
   default: console.error(`antei: unknown command "${cmd}"\n\n${HELP}`); process.exit(2);
 }
