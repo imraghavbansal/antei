@@ -229,3 +229,23 @@ test("experimental: a helper that reads the page once is flagged only with ANTEI
   process.env.ANTEI_EXPERIMENTAL = "1";
   try { assert.deepStrictEqual(helper(scanSource(code, "x.spec.ts")), [3]); } finally { delete process.env.ANTEI_EXPERIMENTAL; }
 });
+
+test("a read inside a toPass() or expect.poll() block is fresh on every attempt, so it isn't flagged", () => {
+  const { scanSource } = require("../dist/scan");
+  const code = `test("x", async ({ page }) => {
+  await expect(async () => {
+    expect(await page.locator(".row").count()).toBeGreaterThan(1);
+  }).toPass();
+  await expect(async () => {
+    const t = await page.locator("#s").textContent();
+    expect(t).toBe("Ready");
+  }).toPass();
+  await expect.poll(async () => {
+    const n = await page.locator(".row").count();
+    expect(n).toBe(2);
+    return n;
+  }).toBe(2);
+  expect(await page.locator(".row").count()).toBe(3);
+});`;
+  assert.deepStrictEqual(scanSource(code).filter((x) => x.rule === "non-retrying-assert").map((x) => x.line), [14]);
+});

@@ -199,6 +199,8 @@ export function scanSource(code: string, file = "spec.ts"): Finding[] {
         : ONE_SHOT[read] && (!noArg.has(read) || call.arguments.length === 0) &&
           (read === "url" || read === "title" ? isPage : !/\b(prisma|db|database|knex|sql|repo|repository|model|client|api|request|response|res|data|json|body|JSON|Object|Math|Array)\b/i.test(on.split(".")[0]));
       if (!ok) continue;
+      // read inside expect(...).toPass() / expect.poll(): the whole block re-runs, so the read is fresh each attempt
+      if (insideRetryCallback(stmt)) continue;
       const name = d.name.text;
       const parent = stmt.parent;
       if (!ts.isBlock(parent) && !ts.isSourceFile(parent)) continue;
@@ -292,7 +294,7 @@ export function scanSource(code: string, file = "spec.ts"): Finding[] {
         const ex = node.expression.expression;
         const callee = ex.expression.getText(sf);
         const a0 = ex.arguments[0];
-        if ((callee === "expect" || callee === "expect.soft") && a0 && ts.isAwaitExpression(a0) && ts.isCallExpression(a0.expression) && ts.isPropertyAccessExpression(a0.expression.expression)) {
+        if ((callee === "expect" || callee === "expect.soft") && a0 && ts.isAwaitExpression(a0) && ts.isCallExpression(a0.expression) && ts.isPropertyAccessExpression(a0.expression.expression) && !insideRetryCallback(node)) {
           const read = a0.expression.expression.name.text;
           const on = a0.expression.expression.expression.getText(sf);
           // Playwright's count/textContent/innerText/allTextContents take no arguments; a DB or API client's do

@@ -1,6 +1,6 @@
 {
   "name": "@nancys6549/antei",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Find, fix and prove flaky Playwright tests, and run them against real staging with risky actions faked: static scan, safe fixes, burn-in proof, shadow mode",
   "bin": {
     "antei": "dist/cli.js"
