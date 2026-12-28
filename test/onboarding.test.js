@@ -127,3 +127,14 @@ test("ci with a base branch that doesn't exist names it, exit 2", () => {
   assert.match(r.stderr, /base branch origin\/main not found/);
   assert.match(r.stderr, /--base main/);
 });
+
+test("audit ends with next steps that use the scoped name when antei isn't installed locally", () => {
+  const d = tmp();
+  fs.mkdirSync(path.join(d, "tests"));
+  fs.writeFileSync(path.join(d, "tests", "a.spec.ts"), 'import { test } from "@playwright/test";\ntest("a", async ({ page }) => {\n  await page.waitForTimeout(100);\n});\n');
+  const r = run(["audit"], d);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.match(r.stdout, /next:/);
+  assert.match(r.stdout, /npx @nancys6549\/antei verify tests\/a\.spec\.ts --repeat 20/);
+  assert.ok(fs.existsSync(path.join(d, "antei-first-look.md")));
+});

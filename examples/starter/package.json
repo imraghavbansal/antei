@@ -1,0 +1,6 @@
+{
+  "name": "antei-starter",
+  "private": true,
+  "scripts": { "test": "playwright test" },
+  "devDependencies": { "@nancys6549/antei": "^0.3.4", "@playwright/test": "^1.49.0" }
+}

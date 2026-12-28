@@ -1,8 +1,21 @@
 # Changelog
 
-## 0.3.3 (not yet published)
+## 0.3.4 (not yet published)
 
-First-run reliability and honest verdicts. No new detection rules.
+What 0.3.3 on npm is missing. npm's 0.3.3 was published from commit `323e4eb`, before the beta-readiness commit `89f445e`. This release ships that commit plus the onboarding changes below.
+
+- `fix` shows the exact web-first assertion for each read-once check.
+- The HTML report states the real worker count.
+- `antei ci` names a missing base branch.
+- The shadow summary no longer reads as a full guarantee.
+- The README on npm drops the overclaims ("nothing real happening", "proves the fix") and lists shadow mode's limits.
+- The demo imports the published package name.
+- New: `audit` ends with the next commands, spelled with the scoped name (`npx @nancys6549/antei …`) when antei isn't installed in the project. `npx antei` without installing first fails, because the unscoped name `antei` isn't ours on npm.
+- New: `examples/starter`, a standalone project with one flaky test, no server and no network. A trial user can copy it anywhere.
+
+## 0.3.3 (published 28 Dec 2026 from `323e4eb`)
+
+First-run reliability and honest verdicts. No new detection rules. The items marked *(0.3.4)* below were committed later and are **not** in the npm 0.3.3 package.
 
 **Clear errors instead of silent or misleading results**
 - `verify` with a spec path that doesn't exist: exits 2 with `not found`. It used to print "0/0 runs passed" and save a useless "before" run.
@@ -13,7 +26,7 @@ First-run reliability and honest verdicts. No new detection rules.
 - `antei ci`:
   - Outside a git checkout, including when a parent folder has a broken `.git` (common on Windows home folders): exits 2 with git's own reason.
   - With git missing from `PATH`: says so.
-  - With a base branch that doesn't exist: names the branch and suggests `--base main` or `fetch-depth: 0`.
+  - *(0.3.4)* With a base branch that doesn't exist: names the branch and suggests `--base main` or `fetch-depth: 0`.
 
 **Verdicts**
 - A comparison with too few runs is now INCONCLUSIVE, with a suggested `--repeat`, instead of REJECTED. For example, 3/6 → 3/6 used to say REJECTED.
@@ -24,19 +37,19 @@ First-run reliability and honest verdicts. No new detection rules.
   - conditions, totals with 95% intervals, per-test results and failure signatures
   - with a "before" run: the verdict, p-value, `suggestRuns`, and which signatures disappeared or appeared
 - `audit --json` (schema 1).
-- `fix` suggestions for read-once checks now show the exact web-first assertion for that line, for example `await expect(page.locator("#status")).toHaveText("Loaded");`. They're suggestions only and never applied automatically.
-- The HTML report states the real worker count instead of always saying "one worker".
+- *(0.3.4)* `fix` suggestions for read-once checks now show the exact web-first assertion for that line, for example `await expect(page.locator("#status")).toHaveText("Loaded");`. They're suggestions only and never applied automatically.
+- *(0.3.4)* The HTML report states the real worker count instead of always saying "one worker".
 
 **Packaging**
 - `./package.json` is exported, so tools can read the installed version.
-- The demo now imports `@nancys6549/antei/test`, the published name, instead of the old `antei/test`.
+- *(0.3.4)* The demo now imports `@nancys6549/antei/test`, the published name, instead of the old `antei/test`.
 
 **Docs**
 - README:
   - a 3-command quick start and a "first run doesn't work" table
-  - the tagline no longer promises "nothing real happening" on staging
-  - a new list of what shadow mode does not cover (non-browser requests, GraphQL, unusual endpoint names, server-side effects)
-  - tests pin that documented shadow behaviour
+  - *(0.3.4)* the tagline no longer promises "nothing real happening" on staging
+  - *(0.3.4)* a new list of what shadow mode does not cover (non-browser requests, GraphQL, unusual endpoint names, server-side effects)
+  - *(0.3.4)* tests pin that documented shadow behaviour
 
 ## 0.3.2
 

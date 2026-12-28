@@ -15,6 +15,8 @@ npx antei verify tests/checkout.spec.ts --repeat 20   # measure one spec with re
 # change the test, then run the same command again (saved as "after"): you get a verdict
 ```
 
+No install needed for a first look: `npx @nancys6549/antei audit` in your repo (about 2 s). Note that `npx antei` works only after installing, because the unscoped name `antei` on npm isn't this package. To check antei works on your machine before touching your own tests, copy [`examples/starter`](examples/starter): one flaky test, no server, about 2 minutes from install to a verdict.
+
 **If the first run doesn't work:**
 
 | You see | What to do |

@@ -487,6 +487,14 @@ function doAudit(dir: string) {
   console.log(`${r.specs} spec file(s), ${r.findings} finding(s), ${r.ms} ms`);
   if (r.top[0]) console.log(`top finding: ${RULES[r.top[0].rule].title} at ${path.relative(process.cwd(), r.top[0].file)}:${r.top[0].line}`);
   console.log(`${c.grn}wrote ${out}${c.r}  ${c.dim}(read it before sending: every item is a pattern, not a proven flake)${c.r}`);
+  // what to do next, with the command spelled out for someone who hasn't installed antei
+  const local = playwrightInstalled(process.cwd()) && (() => { try { require.resolve("@nancys6549/antei/package.json", { paths: [process.cwd()] }); return true; } catch { return false; } })();
+  const run = local ? "npx antei" : "npx @nancys6549/antei";
+  const worst = r.top.find((f) => !/playwright\.config/.test(f.file));
+  console.log(`\nnext:`);
+  console.log(`  open ${out} and pick one finding you think is real`);
+  if (worst) console.log(`  ${run} verify ${path.relative(process.cwd(), worst.file).replace(/\\/g, "/")} --repeat 20    measure it with retries off (needs @playwright/test)`);
+  console.log(`  ${run} fix ${dir}    see the exact replacement for each finding`);
 }
 
 function doQuarantine() {
