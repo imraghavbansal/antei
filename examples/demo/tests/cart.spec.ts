@@ -1,4 +1,4 @@
-import { test, expect } from "antei/test";
+import { test, expect } from "@nancys6549/antei/test";
 
 test("cart shows the total in the user's currency", async ({ page }) => {
   await page.goto("/cart");

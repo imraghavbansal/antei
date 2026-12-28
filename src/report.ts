@@ -147,6 +147,8 @@ function raceSection(races: HuntReport[]) {
   return `<section><h2>Response-order races <span class="muted small">which API answer arriving first breaks the test</span></h2>${rows}</section>`;
 }
 
+const workersText = (r: { workers?: number }) => (r.workers || 1) > 1 ? `${r.workers} workers in parallel` : "one worker";
+
 export function renderReport(opts: { project: string; scan?: { files: FileReport[]; config: Finding[] }; before: VerifyRun | null; after: VerifyRun | null; races?: HuntReport[] }): string {
   const { before, after, scan } = opts;
   const races = opts.races || [];
@@ -162,7 +164,7 @@ export function renderReport(opts: { project: string; scan?: { files: FileReport
     const t = totals(main);
     const fb = before && after ? totals(before).flaky : null;
     stats.push(stat("Flaky tests", fb !== null ? `${fb} → ${t.flaky}` : String(t.flaky), `${t.broken} always failing · ${t.tests} test(s)`, t.flaky ? "warn" : fb ? "ok" : ""));
-    stats.push(stat("Each test ran", `${main.repeat}×`, "retries off, one worker, so a flaky test can't pass on a retry"));
+    stats.push(stat("Each test ran", `${main.repeat}×`, `retries off, ${workersText(main)}, so a flaky test can't pass on a retry`));
   }
   const when = new Date().toISOString().slice(0, 16).replace("T", " ");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -219,6 +221,6 @@ ${raceSection(races)}
 ${shadowSection(main)}
 ${scan ? scanSection(scan) : ""}
 ${md ? `<section><h2>Paste into your PR</h2><div class="md"><button onclick="navigator.clipboard.writeText(document.getElementById('md').innerText).then(()=>{this.textContent='Copied'})">Copy</button><pre id="md">${esc(md)}</pre></div></section>` : ""}
-${main ? `<footer>Each test ran ${main.repeat} times with retries off and one worker, so a flaky test can't pass on a retry. Command: <code>${esc(main.command)}</code></footer>` : ""}
+${main ? `<footer>Each test ran ${main.repeat} times with retries off and ${workersText(main)}, so a flaky test can't pass on a retry. Command: <code>${esc(main.command)}</code></footer>` : ""}
 </div><script>document.querySelectorAll("button.cp").forEach(function(b){b.onclick=function(){navigator.clipboard.writeText(b.getAttribute("data-copy")).then(function(){var t=b.textContent;b.textContent="Copied, paste into your AI editor";setTimeout(function(){b.textContent=t},2000)})}})</script></body></html>`;
 }

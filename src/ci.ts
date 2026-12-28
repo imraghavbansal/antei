@@ -40,9 +40,12 @@ export function runCi(cwd: string, base: string): CiResult {
   try { root = git(["rev-parse", "--show-toplevel"], cwd).trim(); }
   catch (e: any) {
     // not a repo, a broken .git file in a parent folder, or git missing: all mean "no checkout to compare"
+    if (e.code === "ENOENT") throw Object.assign(new Error("git isn't installed or isn't on PATH"), { notRepo: true, noGit: true });
     const said = String(e.stderr || e.message || e).split("\n").find((l: string) => l.trim()) || "";
     throw Object.assign(new Error(`not a git repository: ${said.trim()}`), { notRepo: true });
   }
+  try { git(["rev-parse", "--verify", "--quiet", `${base}^{commit}`], root); }
+  catch { throw Object.assign(new Error(`base branch ${base} not found`), { noBase: true }); }
   let mergeBase = base;
   try { mergeBase = git(["merge-base", base, "HEAD"], root).trim(); } catch {}
   const diff = git(["diff", "-U0", "--no-color", `${mergeBase}`, "--", "."], root);

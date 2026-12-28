@@ -82,3 +82,48 @@ test("package.json is exported so tools can read the version", () => {
   const pkg = require("../package.json");
   assert.strictEqual(pkg.exports["./package.json"], "./package.json");
 });
+
+test("ci without git on PATH says git is missing, exit 2", () => {
+  const r = spawnSync(process.execPath, [cli, "ci", "--base", "origin/main"], { cwd: tmp(), encoding: "utf8", env: { ...process.env, PATH: "" } });
+  assert.strictEqual(r.status, 2);
+  assert.match(r.stderr, /git isn't installed/);
+});
+
+test("ci inside a valid checkout still works: new pattern found, old one ignored, --fail-on high exits 1", () => {
+  const d = tmp();
+  const g = (...a) => { const x = spawnSync("git", a, { cwd: d, encoding: "utf8" }); assert.strictEqual(x.status, 0, x.stderr); };
+  g("init", "-q", "-b", "main");
+  fs.mkdirSync(path.join(d, "tests"));
+  const spec = path.join(d, "tests", "a.spec.ts");
+  fs.writeFileSync(spec, 'import { test } from "@playwright/test";\ntest("a", async ({ page }) => {\n  await page.waitForTimeout(100);\n});\n');
+  g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base");
+  g("checkout", "-qb", "feature");
+  fs.appendFileSync(spec, 'test("b", async ({ page }) => {\n  page.click("#x");\n});\n');
+  g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "feature");
+  const clean = spawnSync(process.execPath, [cli, "ci", "--base", "main"], { cwd: d, encoding: "utf8" });
+  assert.strictEqual(clean.status, 0, clean.stderr);
+  assert.match(clean.stdout, /adds \*\*1\*\* flake-prone pattern/);
+  assert.match(clean.stdout, /1 older issue/);
+  const strict = spawnSync(process.execPath, [cli, "ci", "--base", "main", "--fail-on", "high"], { cwd: d, encoding: "utf8" });
+  assert.strictEqual(strict.status, 1);
+});
+
+test("report states the worker count the runs actually used", () => {
+  const { renderReport } = require("../dist/report");
+  const mk = (label, passed, workers) => ({ label, when: "2027-01-01T00:00:00Z", command: "npx playwright test", repeat: 20, workers, durationMs: 1000,
+    tests: [{ id: "a", file: "t.spec.ts", title: "a", runs: 20, passed, failed: 20 - passed, outcomes: [], errors: [] }] });
+  const four = renderReport({ project: "p", before: mk("before", 8, 4), after: mk("after", 20, 4) });
+  assert.match(four, /4 workers in parallel/);
+  assert.doesNotMatch(four, /one worker/);
+  assert.match(renderReport({ project: "p", before: mk("before", 8, 1), after: mk("after", 20, 1) }), /one worker/);
+});
+
+test("ci with a base branch that doesn't exist names it, exit 2", () => {
+  const d = tmp();
+  const g = (...a) => spawnSync("git", a, { cwd: d, encoding: "utf8" });
+  g("init", "-q", "-b", "main"); fs.writeFileSync(path.join(d, "x.txt"), "x"); g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x");
+  const r = run(["ci", "--base", "origin/main"], d);
+  assert.strictEqual(r.status, 2);
+  assert.match(r.stderr, /base branch origin\/main not found/);
+  assert.match(r.stderr, /--base main/);
+});

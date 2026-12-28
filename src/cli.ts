@@ -204,7 +204,7 @@ function doVerify() {
     for (const g of sigs.slice(0, 6)) console.log(`  ${String(g.count).padStart(3)}x  ${g.signature}  ${c.dim}(${g.tests.length} test${g.tests.length > 1 ? "s" : ""})${c.r}`);
   }
   if (run.shadow) {
-    console.log(`\n${c.b}shadow mode:${c.r} ${run.shadow.faked} risky request(s) faked in ${run.shadow.testsWithFakes} run(s); none reached your server`);
+    console.log(`\n${c.b}shadow mode:${c.r} ${run.shadow.faked} risky request(s) faked in ${run.shadow.testsWithFakes} run(s); those never reached your server (other requests went through: see the README for what shadow mode does not cover)`);
     for (const [ep, n] of Object.entries(run.shadow.byEndpoint).sort((a, b) => b[1] - a[1]).slice(0, 8)) console.log(`  ${String(n).padStart(4)}x  ${ep}`);
     if (run.shadow.faked === 0) console.log(`  ${c.dim}nothing faked: do your specs import { test } from "@nancys6549/antei/shadow"?${c.r}`);
   }
@@ -537,7 +537,11 @@ function doCi() {
     res = runCi(process.cwd(), base);
   } catch (e: any) {
     const msg = String(e.message || e);
-    console.error(e.notRepo
+    console.error(e.noGit
+      ? `antei ci: ${msg}. Install git, then run it inside a git checkout.`
+      : e.noBase
+      ? `antei ci: ${msg} in this checkout.\n  pass the branch to compare with (--base main), or in CI check out with fetch-depth: 0 so ${base} exists`
+      : e.notRepo
       ? `antei ci: run it inside a git checkout (it compares your branch with ${base})\n  git said: ${msg.replace(/^not a git repository:\s*/, "")}`
       : `antei ci: git failed: ${msg.split("\n").find((l) => l.trim()) || msg}\n  in CI, check out with fetch-depth: 0 so ${base} exists`);
     process.exit(2);

@@ -1,8 +1,8 @@
 # antei 安定
 
-**Find, fix and prove flaky Playwright tests, and run them against real staging with nothing real happening.**
+**Find, fix and measure flaky Playwright tests, and burn in checkout-style flows on staging with risky requests faked.**
 
-A flaky test passes on retry, so CI stays green while the bug ships. antei finds the patterns that cause flakiness in under a second, fixes the ones that are provably safe, and proves the fix with a before/after burn-in you can paste into a PR.
+A flaky test passes on retry, so CI stays green while the bug ships. antei finds the patterns that cause flakiness in under a second, fixes the ones that are provably safe, and measures the fix with a matched before/after burn-in and a statistical verdict you can paste into a PR.
 
 ![flake proof report](docs/sample-flake-proof.png)
 
@@ -76,6 +76,15 @@ Measured on `examples/demo` (a checkout that creates an order on every click):
 |---|---|---|
 | `antei verify --repeat 10` | 10 / 10 | **10** |
 | `antei verify --repeat 10 --shadow` | 10 / 10 | **0** (10 × `POST /api/orders` faked) |
+
+**What shadow mode does not cover.** It is a convenience for burn-in runs, not a safety guarantee:
+
+- Only requests the **browser page** makes are intercepted. Calls from the test's `request` fixture, from Node, or from your server to other services go through.
+- Only POST, PUT, PATCH and DELETE requests whose **URL** matches a risky pattern are faked (the list is `DEFAULT_SHADOW_BLOCK` in `src/shadow/fixture.ts`). Everything else goes through, including a GraphQL mutation sent to `/graphql` and an endpoint with an unusual name. Add those to `ANTEI_SHADOW_BLOCK`.
+- A request that is allowed can still cause side effects on your server.
+- The fake response is a generic success. A test that checks the response body in detail may behave differently from production.
+
+Use it against staging, not production, and check the list of faked requests in the report.
 
 Tune what gets faked with `ANTEI_SHADOW_BLOCK` / `ANTEI_SHADOW_ALLOW` (comma-separated patterns). Without `--shadow` the import does nothing, so the same tests still run normally in CI. (`antei/shadow` still works as an alias.)
 
@@ -155,7 +164,7 @@ repro test that fails every time (needs only @playwright/test): tests/cart.race-
 
 On the demo cart page, **20 normal runs all passed** with the bug hidden. `antei race` found it **on run 4**, and the generated repro failed **5/5**. You can attach the repro to a bug report and anyone can see the bug, no antei needed.
 
-## Replay mode: third-party APIs can't fail your tests, and no secrets hit git
+## Replay mode: recorded responses instead of flaky third-party calls, with secrets scrubbed
 
 A test that calls a payments, auth or rates API fails whenever that API is slow or down. `antei replay record` runs the test once against the real APIs and saves the responses next to the spec, **scrubbing tokens, cookies, auth headers, JWTs, API keys, emails and card numbers before anything is written to disk**:
 

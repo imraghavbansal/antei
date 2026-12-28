@@ -15,7 +15,37 @@ export type FileFix = {
   suggestions: { finding: Finding; suggestion: string }[];
 };
 
-export function suggestionFor(f: Finding): string | null {
+/**
+ * The web-first assertion for a value that is read once and compared, written for the exact
+ * line found: expect(await x.textContent()).toBe("A") → await expect(x).toHaveText("A").
+ * A suggestion only, never applied automatically: the matchers differ slightly (toHaveText
+ * ignores extra whitespace; toHaveCount waits up to the expect timeout).
+ */
+export function webFirstRewrite(code: string): string | null {
+  const m = code.replace(/\s+/g, " ").trim().replace(/;$/, "").match(/^expect\(\s*await (.+)\.(\w+)\((.*?)\)\s*\)\.(not\.)?(toBe|toEqual|toStrictEqual|toBeTruthy|toBeFalsy)\((.*)\)$/);
+  if (!m) return null;
+  const [, target, read, readArg, not, matcher, expected] = m;
+  const neg = !!not, t = matcher === "toBeTruthy" ? "true" : matcher === "toBeFalsy" ? "false" : expected.trim();
+  const flip = (yes: string, no: string) => (t === "true") !== neg ? yes : t === "false" || neg ? no : null;
+  let out: string | null = null;
+  if ((read === "textContent" || read === "innerText") && !readArg && !neg && t) out = `toHaveText(${t})`;
+  else if (read === "inputValue" && !readArg && !neg && t) out = `toHaveValue(${t})`;
+  else if (read === "count" && !readArg && !neg && /^\d+$/.test(t)) out = `toHaveCount(${t})`;
+  else if (read === "getAttribute" && readArg && !neg && t) out = `toHaveAttribute(${readArg}, ${t})`;
+  else if (read === "isVisible" && !readArg) { const x = flip("toBeVisible()", "toBeHidden()"); if (x) out = x; }
+  else if (read === "isChecked" && !readArg) { const x = flip("toBeChecked()", "not.toBeChecked()"); if (x) out = x; }
+  else if (read === "isDisabled" && !readArg) { const x = flip("toBeDisabled()", "toBeEnabled()"); if (x) out = x; }
+  else if (read === "isEnabled" && !readArg) { const x = flip("toBeEnabled()", "toBeDisabled()"); if (x) out = x; }
+  else if ((read === "url") && !readArg && /^page$/.test(target) && !neg && t) out = `toHaveURL(${t})`;
+  else if ((read === "title") && !readArg && /^page$/.test(target) && !neg && t) out = `toHaveTitle(${t})`;
+  return out ? `await expect(${target}).${out};` : null;
+}
+
+export function suggestionFor(f: Finding, code?: string): string | null {
+  if (f.rule === "non-retrying-assert" && code && f.end > f.start) {
+    const exact = webFirstRewrite(code.slice(f.start, f.end));
+    if (exact) return `use a web-first assertion that keeps checking:\n    ${exact}`;
+  }
   switch (f.rule) {
     case "hard-sleep":
       return f.intentional ? null :
@@ -45,7 +75,7 @@ export function fixSource(code: string, file = "spec.ts"): FileFix {
     fixed = fixed.slice(0, f.start) + "await " + fixed.slice(f.start);
   }
   const suggestions = findings
-    .map((finding) => ({ finding, suggestion: suggestionFor(finding) }))
+    .map((finding) => ({ finding, suggestion: suggestionFor(finding, code) }))
     .filter((s): s is { finding: Finding; suggestion: string } => !!s.suggestion);
   return { file, original: code, fixed, applied, suggestions };
 }

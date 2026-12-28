@@ -37,3 +37,16 @@ test("unified diff shows the changed line", () => {
   assert.match(d, /^-  page\.click\('#save'\);$/m);
   assert.match(d, /^\+  await page\.click\('#save'\);$/m);
 });
+
+test("read-once findings get the exact web-first assertion for their line, as a suggestion only", () => {
+  const { webFirstRewrite, fixSource } = require("../dist/fix");
+  assert.strictEqual(webFirstRewrite('expect(await page.locator("#status").textContent()).toBe("Loaded")'), 'await expect(page.locator("#status")).toHaveText("Loaded");');
+  assert.strictEqual(webFirstRewrite("expect(await rows.count()).toBe(3)"), "await expect(rows).toHaveCount(3);");
+  assert.strictEqual(webFirstRewrite("expect(await btn.isVisible()).toBe(false)"), "await expect(btn).toBeHidden();");
+  assert.strictEqual(webFirstRewrite('expect(await a.getAttribute("href")).toEqual(url)'), 'await expect(a).toHaveAttribute("href", url);');
+  assert.strictEqual(webFirstRewrite('expect(await x.textContent()).toContain("a")'), null); // no exact equivalent: keep the generic hint
+  const code = 'import { test, expect } from "@playwright/test";\ntest("t", async ({ page }) => {\n  expect(await page.locator("#s").textContent()).toBe("ok");\n});\n';
+  const r = fixSource(code, "t.spec.ts");
+  assert.strictEqual(r.fixed, code); // never applied
+  assert.match(r.suggestions[0].suggestion, /await expect\(page\.locator\("#s"\)\)\.toHaveText\("ok"\);/);
+});

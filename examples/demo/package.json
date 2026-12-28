@@ -1,1 +1,1 @@
-{ "name": "antei-demo", "private": true, "devDependencies": { "@playwright/test": "^1.49.0", "antei": "file:../.." } }
+{ "name": "antei-demo", "private": true, "devDependencies": { "@playwright/test": "^1.49.0", "@nancys6549/antei": "file:../.." } }
