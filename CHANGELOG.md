@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.4 (released 28 Dec 2026)
 
 - **Follows page-object helpers before flagging a read.** If the line right before a read-once check awaits a helper such as `n8n.dataTableDetails.search('a')`, and that helper waits for the page (waitForResponse, locator.waitFor, a web-first expect, or another helper of its own class that does), the read isn't flagged.
   - antei indexes the non-spec files under the Playwright config's folder, capped at 3,000 files, and only when a scan has a possible read-once finding.
