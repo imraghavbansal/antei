@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.4.1 (released 28 Dec 2026)
 
 - **Local reliability history.**
   - `antei verify … --record` appends each run to `.antei/history.jsonl`: commit, spec edits, conditions, per-test counts, failure signatures and time.
