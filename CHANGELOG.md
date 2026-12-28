@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.3 (released 28 Dec 2026)
 
 - **Fewer false positives:** a page read inside `expect(async () => { … }).toPass()` or `expect.poll(…)` is no longer flagged as read-once, because Playwright re-runs the whole block on every attempt. A value read before the block and asserted inside it is still flagged. Found while writing a fix for n8n's `details.spec.ts`, where antei flagged its own suggested fix. On the local scan corpus, this removed exactly that one finding and changed nothing else.
 
@@ -19,7 +19,7 @@
 - It reuses verify's failure signatures, the stats verdict, interval and condition matching.
 
 
-## 0.3.4 (not yet published)
+## 0.3.4 (released 28 Dec 2026)
 
 What 0.3.3 on npm is missing. npm's 0.3.3 was published from commit `323e4eb`, before the beta-readiness commit `89f445e`. This release ships that commit plus the onboarding changes below.
 
