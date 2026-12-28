@@ -1,6 +1,8 @@
 # antei 安定
 
-**Find, fix and measure flaky Playwright tests, and burn in checkout-style flows on staging with risky requests faked.**
+**Find likely flaky Playwright tests. Verify fixes with evidence.**
+
+antei scans your specs for the patterns behind flaky tests, measures a fix with retries off and gives a verdict, and keeps a local history of every run. Advanced features: shadow mode, race hunting, recorded replays and CI checks. They're further down.
 
 A flaky test passes on retry, so CI stays green while the bug ships. antei finds the patterns that cause flakiness in under a second, fixes the ones that are provably safe, and measures the fix with a matched before/after burn-in and a statistical verdict you can paste into a PR.
 
