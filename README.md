@@ -10,8 +10,22 @@ A flaky test passes on retry, so CI stays green while the bug ships. antei finds
 
 ```bash
 npm i -D @nancys6549/antei
-npx antei init        # what's likely flaky, the riskiest files and the next command
+npx antei init                                   # what's likely flaky, the riskiest files and the next command
+npx antei verify tests/checkout.spec.ts --repeat 20   # measure one spec with retries off (saved as "before")
+# change the test, then run the same command again (saved as "after"): you get a verdict
 ```
+
+**If the first run doesn't work:**
+
+| You see | What to do |
+|---|---|
+| `no Playwright spec files found` | Run it in your tests folder (`npx antei init e2e`). antei looks for `*.spec.*`, `*.test.*` and `*.e2e.*` files that import `@playwright/test`. |
+| `not found: tests/x.spec.ts` | Paths are relative to the folder you run antei in. |
+| `@playwright/test isn't installed` | `npm i -D @playwright/test && npx playwright install chromium` |
+| `Playwright stopped before running any test` | The line under it is Playwright's own error (often a `--project` name that doesn't exist, or a config that fails to load). Nothing was saved. |
+| `no test ran` | Check `test.skip` / `test.only` and the `--project` name. Nothing was saved, so your next run is still the "before". |
+
+For scripts and CI, `antei audit --json` and `antei verify --json` print the same results as JSON ([docs/audit-json.md](docs/audit-json.md)).
 
 Measured on Cal.com's open-source repo (64 spec files): install 0.7 s, `init` 0.6 s, no browser, nothing uploaded.
 
@@ -123,7 +137,7 @@ Every before/after comparison ends in **SUPPORTED**, **INCONCLUSIVE** or **REJEC
 
 - SUPPORTED: the fixed test did better than chance would explain (one-sided Fisher exact test, p < 0.05) and had no failures. antei still says how high the failure rate could be: 0 failures in 10 runs means "likely below 26%", not zero.
 - INCONCLUSIVE: too few runs to tell (8/10 → 10/10 is p = 0.24; antei says how many runs would settle it), the original never failed, or the two runs weren't under the same conditions (stress, shadow, replay).
-- REJECTED: no better than the original.
+- REJECTED: no better than the original, with enough runs that a real fix would have shown up, or clearly worse. 3/6 → 3/6 is INCONCLUSIVE (too few runs to tell), not REJECTED.
 
 ## Race mode: find which API answer arriving first breaks the test
 

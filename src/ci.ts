@@ -10,7 +10,7 @@ import { isPlaywrightSpec } from "./files";
 import { Finding, RULES, scanConfig, scanSource } from "./scan";
 
 function git(args: string[], cwd: string): string {
-  return execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
 }
 
 /** Lines added by the branch, per file, from `git diff -U0 base...HEAD`. */

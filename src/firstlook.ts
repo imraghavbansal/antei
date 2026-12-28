@@ -41,6 +41,26 @@ function sourceLines(f: Finding): string {
 
 export type FirstLook = { markdown: string; specs: number; findings: number; top: Finding[]; ms: number };
 
+/** Portable summary for CI and reporting. Paths are relative to the scanned root. */
+export function firstLookJson(root: string, report: FirstLook) {
+  return {
+    schemaVersion: 1,
+    mode: "static-scan",
+    specs: report.specs,
+    findings: report.findings,
+    top: report.top.map((f) => ({
+      rule: f.rule,
+      file: path.relative(path.resolve(root), path.resolve(f.file)).replace(/\\/g, "/"),
+      line: f.line,
+      column: f.column,
+      severity: f.severity,
+      fixable: f.fixable,
+      message: f.message,
+    })),
+    limitations: ["No tests were run.", "Findings are patterns, not confirmed flaky tests.", "Application, data and CI causes may not be visible in test code."],
+  };
+}
+
 export function buildFirstLook(dir: string, opts: { name?: string; offer?: boolean; version?: string; now?: Date } = {}): FirstLook {
   const t0 = Date.now();
   const root = path.resolve(dir);

@@ -3,7 +3,7 @@ const assert = require("node:assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { buildFirstLook } = require("../dist/firstlook");
+const { buildFirstLook, firstLookJson } = require("../dist/firstlook");
 
 function repo() {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "antei-fl-"));
@@ -40,4 +40,23 @@ test("no offer section with offer: false, and a clean repo says what a scan can'
   assert.strictEqual(r.findings, 0);
   assert.doesNotMatch(r.markdown, /If you want help/);
   assert.match(r.markdown, /No flake-prone patterns found/);
+});
+
+test("audit JSON has portable paths and explicitly limits static findings", () => {
+  const d = repo();
+  const result = firstLookJson(d, buildFirstLook(d));
+  assert.strictEqual(result.schemaVersion, 1);
+  assert.strictEqual(result.mode, "static-scan");
+  assert.ok(result.findings > 0 && result.top.length > 0);
+  assert.ok(result.top.every((f) => !path.isAbsolute(f.file) && !f.file.includes("\\")));
+  assert.ok(result.limitations.some((s) => s.includes("No tests")));
+});
+
+test("audit --json emits parseable stdout without writing a default report", () => {
+  const d = repo();
+  const cli = path.resolve(__dirname, "../dist/cli.js");
+  const run = require("child_process").spawnSync(process.execPath, [cli, "audit", d, "--json"], { cwd: d, encoding: "utf8" });
+  assert.strictEqual(run.status, 0, run.stderr);
+  assert.strictEqual(JSON.parse(run.stdout).schemaVersion, 1);
+  assert.ok(!fs.existsSync(path.join(d, "antei-first-look.md")));
 });

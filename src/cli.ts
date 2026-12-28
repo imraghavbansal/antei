@@ -7,7 +7,7 @@ import { fixSource, unifiedDiff } from "./fix";
 import * as Q from "./quarantine";
 import { renderReport } from "./report";
 import { RULES, scanFiles } from "./scan";
-import { buildFirstLook } from "./firstlook";
+import { buildFirstLook, firstLookJson } from "./firstlook";
 import { loadRun, runVerify, saveRun, totals } from "./verify";
 import { hunt, type HuntReport } from "./race/hunt";
 import { writeRepro } from "./race/repro";
@@ -19,12 +19,13 @@ import * as os from "os";
 import { aiFix, providerFromEnv } from "./aifix";
 import { verdict as statVerdict, verdictLine, failureUpperBound } from "./stats";
 import { conditionsOf, signatures } from "./verify";
+import { verifyJson } from "./summary";
 import { checkProof, makeProof, proofMarkdown, sha256, type Proof } from "./proof";
 
 const HELP = `antei: find, fix and prove flaky Playwright tests
 
   antei init [dir]                   detect your Playwright setup, scan, print a scorecard
-  antei audit [dir] [--name X] [--out file.md] [--no-offer]
+  antei audit [dir] [--name X] [--out file] [--no-offer] [--json]
                                      one-page Markdown first look for a team: top 5 fixes, counts,
                                      how sure antei is and what it can't see (code only, no tests run)
   antei scan [dir] [--json] [--experimental]
@@ -36,7 +37,7 @@ const HELP = `antei: find, fix and prove flaky Playwright tests
                                      antei tries its own safe fix first, rejects unsafe AI fixes (removed
                                      tests, new sleeps, retries, skips), confirms on fresh runs and saves
                                      the fix for review; --apply writes it only if the verdict is SUPPORTED
-  antei verify <spec...> [--repeat 10] [--workers 1] [--label before|after] [--project name] [--shadow] [--stress [ms]]
+  antei verify <spec...> [--repeat 10] [--workers 1] [--json] [--label before|after] [--project name] [--shadow] [--stress [ms]]
                                      run just these specs N times with retries off and save the result
                                      --shadow: fake risky requests (checkout, payment, delete, send...)
                                      so tests can hit real staging with nothing real happening
@@ -155,14 +156,43 @@ function doVerify() {
   const repeat = Number(opt("repeat", "10"));
   const label = opt("label", loadRun(cwd, "before") ? "after" : "before")!;
   const rel = specs.map((s) => path.relative(cwd, path.resolve(s)).replace(/\\/g, "/"));
-  console.log(`running ${rel.filter((r) => !/^\d+$/.test(r)).join(", ")} ${repeat}x with retries 0, ${opt("workers", "1")} worker(s) (label: ${label})${flag("stress") ? ", stress on" : ""}${flag("shadow") ? ", shadow on" : ""}...`);
+  const missing = specs.filter((s) => !/^\d+$/.test(s) && !fs.existsSync(path.resolve(s.replace(/:\d+$/, ""))));
+  if (missing.length) {
+    console.error(`antei verify: not found: ${missing.join(", ")}\n  paths are relative to the folder you run antei in (${process.cwd()})`);
+    process.exit(2);
+  }
+  if (!playwrightInstalled(cwd)) {
+    console.error(`antei verify: @playwright/test isn't installed in ${cwd}\n  install it first: npm i -D @playwright/test && npx playwright install chromium`);
+    process.exit(2);
+  }
+  (flag("json") ? console.error : console.log)(`running ${rel.filter((r) => !/^\d+$/.test(r)).join(", ")} ${repeat}x with retries 0, ${opt("workers", "1")} worker(s) (label: ${label})${flag("stress") ? ", stress on" : ""}${flag("shadow") ? ", shadow on" : ""}...`);
   const stressArg = opt("stress");
   const stress = flag("stress") ? (stressArg && /^\d+$/.test(stressArg) ? Number(stressArg) : 1500) : 0;
   const replayOut = flag("replay") ? fs.mkdtempSync(path.join(os.tmpdir(), "antei-replay-")) : undefined;
   const workers = Number(opt("workers", "1"));
-  const run = runVerify({ cwd, specs: rel.filter((r) => !/^\d+$/.test(r)), repeat, label, project: opt("project"), workers, shadow: flag("shadow"), stress, replay: flag("replay"), replayOut });
-  const file = saveRun(cwd, run);
+  let run: ReturnType<typeof runVerify>;
+  try {
+    run = runVerify({ cwd, specs: rel.filter((r) => !/^\d+$/.test(r)), repeat, label, project: opt("project"), workers, shadow: flag("shadow"), stress, replay: flag("replay"), replayOut });
+  } catch (e: any) {
+    // Playwright stopped before writing results: a bad --project, a broken config, a syntax error...
+    const msg = String(e.message || e).replace(/^Playwright produced no JSON report\.\n?/, "").replace(/\x1b\[[0-9;]*m/g, "").trim().split("\n").filter((l) => l.trim() && !/^\s*at /.test(l)).slice(0, 6).map((l) => "  " + l.trim()).join("\n");
+    console.error(`${c.red}${c.b}Playwright stopped before running any test${c.r}, so nothing was saved:\n${msg || "  (no error output)"}`);
+    process.exit(2);
+  }
   const t = totals(run);
+  if (t.runs === 0) {
+    // nothing ran: saving this as "before" would make the next comparison meaningless
+    console.error(`${c.red}${c.b}no test ran${c.r}, so nothing was saved.`);
+    for (const e of (run.loadErrors || []).slice(0, 3)) console.error(`  Playwright: ${e}`);
+    console.error(`  check the spec path, --project name, test.skip / test.only, and that the file imports from "@playwright/test"`);
+    process.exit(2);
+  }
+  const file = saveRun(cwd, run);
+  if (flag("json")) {
+    const prior = label === "after" ? loadRun(cwd, "before") : null;
+    process.stdout.write(JSON.stringify(verifyJson(run, prior), null, 2) + "\n");
+    return;
+  }
   const color = t.failed === 0 ? c.grn : c.red;
   console.log(`\n${color}${c.b}${t.passed}/${t.runs} runs passed${c.r}  ${t.flaky} flaky, ${t.broken} always failing, ${(run.durationMs / 1000).toFixed(1)}s`);
   for (const ts of run.tests.filter((x) => x.failed)) {
@@ -202,6 +232,12 @@ function doVerify() {
   if (stress) console.log(`${c.dim}note: on 4 real-app flaky tests, --stress didn't reproduce the original failure more often than plain reruns and took up to 4x longer. It helps when a test depends on how fast API calls answer.${c.r}`);
   console.log(label === "before" ? `\nnext: fix the test, then \`antei verify ${specs.join(" ")}\` again (saved as "after"), then \`antei report\`` : `\nnext: antei report`);
 }
+
+function playwrightInstalled(cwd: string): boolean {
+  try { require.resolve("@playwright/test/package.json", { paths: [cwd] }); return true; } catch { return false; }
+}
+
+const NO_SPECS = (dir: string) => `no Playwright spec files found in ${dir} (antei looks for *.spec.*, *.test.* and *.e2e.* files that import @playwright/test).\n  run it in your tests folder, for example: antei init e2e`;
 
 function listTitles(cwd: string, file: string): string[] {
   const r = spawnSync(process.execPath, [playwrightCli(cwd), "test", file, "--list", "--reporter", "json"], { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -427,6 +463,7 @@ function doInit(dir: string) {
   const config = findConfig(dir);
   console.log(config ? `found ${path.relative(process.cwd(), config)}` : `${c.yel}no playwright.config.* found${c.r}; scanning anyway`);
   const res = doScan(dir, false, true);
+  if (!res.files.length) { console.log(`\n${c.yel}${NO_SPECS(dir)}${c.r}`); return; }
   const worst = res.files.filter((f) => f.score > 0).sort((a, b) => b.score - a.score)[0];
   console.log(`\nnext:`);
   if (worst) console.log(`  antei verify ${path.relative(process.cwd(), worst.file)}    measure your most flake-prone spec`);
@@ -437,6 +474,14 @@ function doAudit(dir: string) {
   if (!fs.existsSync(dir)) { console.error(`antei: not found: ${dir}`); process.exit(2); }
   const version = (() => { try { return require("../package.json").version; } catch { return undefined; } })();
   const r = buildFirstLook(dir, { name: opt("name"), offer: !flag("no-offer"), version });
+  if (r.specs === 0) { console.error(`antei audit: ${NO_SPECS(dir)}\n  nothing written`); process.exit(2); }
+  if (flag("json")) {
+    const json = JSON.stringify(firstLookJson(dir, r), null, 2) + "\n";
+    const out = opt("out");
+    if (out) fs.writeFileSync(out, json);
+    else process.stdout.write(json);
+    return;
+  }
   const out = opt("out", "antei-first-look.md")!;
   fs.writeFileSync(out, r.markdown + "\n");
   console.log(`${r.specs} spec file(s), ${r.findings} finding(s), ${r.ms} ms`);
@@ -487,7 +532,16 @@ function doQuarantine() {
 function doCi() {
   const base = opt("base", process.env.GITHUB_BASE_REF ? `origin/${process.env.GITHUB_BASE_REF}` : "origin/main")!;
   const failOn = (opt("fail-on", "none") as "high" | "medium" | "low" | "none");
-  const res = runCi(process.cwd(), base);
+  let res: ReturnType<typeof runCi>;
+  try {
+    res = runCi(process.cwd(), base);
+  } catch (e: any) {
+    const msg = String(e.message || e);
+    console.error(/not a git repository/i.test(msg)
+      ? `antei ci: run it inside a git checkout (it compares your branch with ${base})`
+      : `antei ci: git failed: ${msg.split("\n").find((l) => l.trim()) || msg}\n  in CI, check out with fetch-depth: 0 so ${base} exists`);
+    process.exit(2);
+  }
   const md = ciMarkdown(res);
   console.log(md);
   if (process.env.GITHUB_ACTIONS === "true") for (const a of ciAnnotations(res)) console.log(a);

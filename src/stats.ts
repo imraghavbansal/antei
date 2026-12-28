@@ -92,7 +92,21 @@ export function verdict(before: Sample, after: Sample, cb?: Conditions, ca?: Con
   if (before.runs === 0 || after.runs === 0) return { ...base, ...extra, verdict: "INCONCLUSIVE", reason: "one side has no runs" };
   const rb = before.passed / before.runs, ra = after.passed / after.runs;
   if (before.passed === before.runs) return { ...base, ...extra, verdict: "INCONCLUSIVE", reason: `the original never failed in ${before.runs} runs, so there is no improvement to measure. Try --stress or more runs to make it fail first.` };
-  if (ra <= rb) return { ...base, ...extra, verdict: "REJECTED", reason: `the fix passed ${pct(ra)} of runs, no better than the original's ${pct(rb)}` };
+  if (ra <= rb) {
+    // "no better" only counts as evidence when the runs could have shown an improvement:
+    // either the change made things clearly worse, or there were enough runs that a real fix
+    // (0 failures) would have been SUPPORTED. Otherwise the sample is just too small.
+    const worse = fisherBetter(after, before) < 0.05;
+    const need = runsNeeded(before);
+    if (worse || (need !== null && after.runs >= need && before.runs >= need)) {
+      return { ...base, ...extra, verdict: "REJECTED", reason: `the fix passed ${pct(ra)} of runs, no better than the original's ${pct(rb)}${worse ? " (clearly worse)" : ""}` };
+    }
+    return {
+      ...base, ...extra, verdict: "INCONCLUSIVE",
+      reason: `no better so far (${pct(rb)} → ${pct(ra)}), but ${Math.min(before.runs, after.runs)} runs is too few to tell a fix from no change`,
+      ...(need ? { suggestRuns: need } : {}),
+    };
+  }
   if (base.p < 0.05 && fails === 0) {
     return { ...base, ...extra, verdict: "SUPPORTED", reason: `${before.passed}/${before.runs} → ${after.passed}/${after.runs}: an improvement this large happens by chance less than ${base.p < 0.001 ? "0.1" : (base.p * 100).toFixed(1)}% of the time. With 0 failures in ${after.runs} runs, the failure rate is likely below ${pct(extra.failureBelow!)}, not zero.` };
   }

@@ -29,6 +29,8 @@ export type VerifyRun = {
   repeat: number;
   /** Playwright workers used (default 1) */
   workers?: number;
+  /** errors Playwright hit before any test ran (a spec that doesn't compile, a missing import...) */
+  loadErrors?: string[];
   durationMs: number;
   tests: TestStat[];
   /** present when run with --shadow: risky requests answered with a fake success */
@@ -158,6 +160,7 @@ export function runVerify(opts: { cwd: string; specs: string[]; repeat: number; 
   return {
     label: opts.label, when: new Date().toISOString(), command: "npx " + args.join(" "), repeat: opts.repeat, workers: opts.workers || 1,
     durationMs: Date.now() - t0, tests: parseReport(report, opts.cwd),
+    loadErrors: (report.errors || []).map((e: any) => String(e.message || e.value || e).replace(/\x1b\[[0-9;]*m/g, "").split("\n").slice(0, 3).join(" ").slice(0, 300)),
     ...(opts.shadow ? { shadow: collectShadow(shadowDir) } : {}),
     ...(opts.stress ? { stress: { maxDelayMs: opts.stress } } : {}),
     ...(opts.replay ? { replay: collectReplay(opts.replayOut) } : {}),
