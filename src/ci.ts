@@ -6,8 +6,8 @@
 import { execFileSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
-import { isPlaywrightSpec } from "./files";
-import { Finding, RULES, scanConfig, scanSource } from "./scan";
+import { findConfig, isPlaywrightSpec } from "./files";
+import { Finding, HelperIndex, RULES, helperIndexFor, scanConfig, scanSource } from "./scan";
 
 function git(args: string[], cwd: string): string {
   return execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
@@ -53,6 +53,7 @@ export function runCi(cwd: string, base: string): CiResult {
   const files: string[] = [];
   const added: Finding[] = [];
   let existing = 0;
+  const helperCache = new Map<string, HelperIndex>();
   for (const [rel, set] of lines) {
     const full = path.join(root, rel);
     if (!fs.existsSync(full)) continue;
@@ -61,7 +62,14 @@ export function runCi(cwd: string, base: string): CiResult {
     if (!isConfig && !isSpec) continue;
     files.push(rel);
     const code = fs.readFileSync(full, "utf8");
-    const findings = (isConfig ? scanConfig(code, rel) : scanSource(code, rel)).filter((f) => !f.intentional);
+    const helpers = () => {
+      const cfg = findConfig(path.dirname(full));
+      const key = cfg ? path.dirname(cfg) : path.dirname(full);
+      const idx = helperCache.get(key) || helperIndexFor([key]);
+      helperCache.set(key, idx);
+      return idx;
+    };
+    const findings = (isConfig ? scanConfig(code, rel) : scanSource(code, rel, helpers)).filter((f) => !f.intentional);
     for (const f of findings) (set.has(f.line) ? added : { push: () => existing++ } as any).push(f);
   }
   return { base, files, added, existing };

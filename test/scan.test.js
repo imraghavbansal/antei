@@ -249,3 +249,87 @@ test("a read inside a toPass() or expect.poll() block is fresh on every attempt,
 });`;
   assert.deepStrictEqual(scanSource(code).filter((x) => x.rule === "non-retrying-assert").map((x) => x.line), [14]);
 });
+
+test("a read right after a page-object helper that waits for the page is not flagged; a non-waiting helper keeps it", () => {
+  const fs = require("fs"), os = require("os"), path = require("path");
+  const { scanFiles } = require("../dist/scan");
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "antei-po-"));
+  fs.mkdirSync(path.join(d, "pages")); fs.mkdirSync(path.join(d, "tests"));
+  fs.writeFileSync(path.join(d, "playwright.config.ts"), "export default {};\n");
+  // n8n's shape: search() fills, then waits through two other methods of the same class
+  fs.writeFileSync(path.join(d, "pages", "Table.ts"), `export class Table {
+  constructor(private page) {}
+  getRows() { return this.page.locator(".row"); }
+  waitForRowsResponse(pred) { return this.page.waitForResponse((r) => pred(new URL(r.url()))); }
+  async waitForRowsRendered(resp) { await resp; await this.getRows().first().waitFor(); }
+  async search(q) {
+    const resp = this.waitForRowsResponse((u) => u.searchParams.get("search") === q);
+    await this.page.fill("#search", q);
+    await this.waitForRowsRendered(resp);
+  }
+  async typeOnly(q) { await this.page.fill("#search", q); }
+}
+`);
+  fs.writeFileSync(path.join(d, "tests", "t.spec.ts"), `import { test, expect } from "@playwright/test";
+test("x", async ({ page }) => {
+  const table = new Table(page);
+  await table.search("a");
+  const n = await table.getRows().count();
+  expect(n).toBeGreaterThan(1);
+  await table.search("b");
+  expect(await table.getRows().count()).toBe(1);
+  await table.typeOnly("c");
+  const m = await table.getRows().count();
+  expect(m).toBe(2);
+  await page.click("#go");
+  expect(await page.locator(".row").count()).toBe(3);
+});
+`);
+  const res = scanFiles([path.join(d, "tests", "t.spec.ts")], path.join(d, "playwright.config.ts"));
+  const lines = res.files[0].findings.filter((x) => x.rule === "non-retrying-assert").map((x) => x.line);
+  assert.deepStrictEqual(lines, [10, 13]);
+});
+
+test("a helper name defined twice, once without a wait, does not hide the finding", () => {
+  const { buildHelperIndex } = require("../dist/scan");
+  const fs = require("fs"), os = require("os"), path = require("path");
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "antei-po2-"));
+  fs.writeFileSync(path.join(d, "a.ts"), "class A { async search(q) { await this.page.fill('#s', q); await this.page.waitForResponse('**/rows'); } }\n");
+  fs.writeFileSync(path.join(d, "b.ts"), "class B { async search(q) { await this.page.fill('#s', q); } }\n");
+  const idx = buildHelperIndex([path.join(d, "a.ts"), path.join(d, "b.ts")]);
+  assert.strictEqual(idx.byName.get("search"), false);
+  assert.strictEqual(buildHelperIndex([path.join(d, "a.ts")]).byName.get("search"), true);
+  assert.strictEqual(idx.byClass.get("A.search"), true);
+  assert.strictEqual(idx.byClass.get("B.search"), false);
+});
+
+test("same method name in two page objects: the call resolves to its own class (n8n's search())", () => {
+  const fs = require("fs"), os = require("os"), path = require("path");
+  const { scanFiles } = require("../dist/scan");
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "antei-po3-"));
+  fs.mkdirSync(path.join(d, "pages")); fs.mkdirSync(path.join(d, "tests"));
+  fs.writeFileSync(path.join(d, "playwright.config.ts"), "export default {};\n");
+  fs.writeFileSync(path.join(d, "pages", "pages.ts"), `export class DataTableDetails {
+  async search(q) { await this.page.fill("#s", q); await this.page.waitForResponse("**/rows"); }
+}
+export class CredentialsPage {
+  async search(q) { await this.page.fill("#s", q); }
+}
+export class App {
+  readonly dataTableDetails: DataTableDetails;
+  readonly credentials: CredentialsPage;
+}
+`);
+  fs.writeFileSync(path.join(d, "tests", "t.spec.ts"), `import { test, expect } from "@playwright/test";
+test("x", async ({ app, page }) => {
+  await app.dataTableDetails.search("a");
+  const n = await page.locator(".row").count();
+  expect(n).toBeGreaterThan(1);
+  await app.credentials.search("b");
+  const m = await page.locator(".row").count();
+  expect(m).toBe(1);
+});
+`);
+  const res = scanFiles([path.join(d, "tests", "t.spec.ts")], path.join(d, "playwright.config.ts"));
+  assert.deepStrictEqual(res.files[0].findings.filter((x) => x.rule === "non-retrying-assert").map((x) => x.line), [7]);
+});

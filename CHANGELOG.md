@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Follows page-object helpers before flagging a read.** If the line right before a read-once check awaits a helper such as `n8n.dataTableDetails.search('a')`, and that helper waits for the page (waitForResponse, locator.waitFor, a web-first expect, or another helper of its own class that does), the read isn't flagged.
+  - antei indexes the non-spec files under the Playwright config's folder, capped at 3,000 files, and only when a scan has a possible read-once finding.
+  - A call is matched to its class through `x: Class`, `x = new Class(...)` or the property name (`dataTableDetails` → `DataTableDetails`). When the class can't be found, every method with that name has to wait.
+  - It follows one helper call from the test, plus that helper's calls into its own class.
+- **Measured:** antei 0.4.3 flagged n8n's `details.spec.ts:623`, but `search()` waits for the rows response and the render, so that was a false positive. Against 0.4.3, on 14 local repos, the only change is n8n: 16 → 13 findings, all three after helpers that wait. Every other repo has identical findings. Scans of repos with page objects take up to about 1 s longer (Formbricks 0.7 s → 1.7 s).
+- **Limits:** it matches by name, not full type checking. It doesn't follow fixtures from other packages, or helpers more than one call away from the test.
+
 ## 0.4.3 (released 28 Dec 2026)
 
 - **Fewer false positives:** a page read inside `expect(async () => { … }).toPass()` or `expect.poll(…)` is no longer flagged as read-once, because Playwright re-runs the whole block on every attempt. A value read before the block and asserted inside it is still flagged. Found while writing a fix for n8n's `details.spec.ts`, where antei flagged its own suggested fix. On the local scan corpus, this removed exactly that one finding and changed nothing else.

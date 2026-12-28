@@ -4,6 +4,7 @@
  * comments or strings.
  */
 import * as fs from "fs";
+import * as path from "path";
 import * as ts from "typescript";
 
 export type Rule = "hard-sleep" | "brittle-locator" | "missing-await" | "networkidle" | "retries-mask" | "force-click" | "non-retrying-assert";
@@ -174,8 +175,145 @@ function looksLikePlaywrightReceiver(text: string): boolean {
 /** Rules that failed evaluation stay off unless asked for (ANTEI_EXPERIMENTAL=1 or --experimental). */
 export const experimentalEnabled = () => process.env.ANTEI_EXPERIMENTAL === "1";
 
-export function scanSource(code: string, file = "spec.ts"): Finding[] {
+/**
+ * Page-object helpers that wait for the page to settle, by method name.
+ * A helper settles if its body awaits a Playwright wait (waitForResponse, locator.waitFor, a web-first
+ * expect, toPass...) or calls another helper that does. A name counts only if every definition of it
+ * settles, so an unrelated method with the same name keeps the finding.
+ */
+export interface HelperIndex {
+  /** method name -> settles, true only if every definition of that name settles */
+  byName: Map<string, boolean>;
+  /** "Class.method" -> settles */
+  byClass: Map<string, boolean>;
+  /** property or variable name -> class, from `x: Class`, `x = new Class(...)`, `this.x = new Class(...)` */
+  propType: Map<string, string>;
+  /** lower-cased class name -> class name */
+  classes: Map<string, string>;
+}
+
+const WAIT_CALL = /\b(waitForResponse|waitForRequest|waitForLoadState|waitForURL|waitForSelector|waitForFunction|waitForEvent)\s*\(|\.waitFor\s*\(/;
+
+export function buildHelperIndex(files: string[]): HelperIndex {
+  type Def = { cls: string | null; direct: boolean; thisCalls: string[]; bareCalls: string[] };
+  const defs = new Map<string, Def[]>();
+  const propType = new Map<string, string>();
+  const classes = new Map<string, string>();
+  const matcher = new RegExp(`\\.(${[...ASYNC_MATCHERS].join("|")})\\s*\\(`);
+  for (const file of files) {
+    let code: string;
+    try { const st = fs.statSync(file); if (st.size > 400_000) continue; code = fs.readFileSync(file, "utf8"); } catch { continue; }
+    const sf = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
+    const record = (name: string, body: ts.Node | undefined, cls: string | null) => {
+      if (!body) return;
+      const text = body.getText(sf).replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+      const thisCalls = [...text.matchAll(/\bthis\.([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]);
+      const bareCalls = [...text.matchAll(/(?<![.\w$])([A-Za-z_$][\w$]*)\s*\(/g)].map((m) => m[1]);
+      const list = defs.get(name) || [];
+      list.push({ cls, direct: WAIT_CALL.test(text) || matcher.test(text), thisCalls, bareCalls });
+      defs.set(name, list);
+    };
+    const typeName = (t: ts.TypeNode | undefined) => t && ts.isTypeReferenceNode(t) && ts.isIdentifier(t.typeName) ? t.typeName.text : null;
+    const newName = (e: ts.Expression | undefined) => e && ts.isNewExpression(e) && ts.isIdentifier(e.expression) ? e.expression.text : null;
+    const visit = (n: ts.Node, cls: string | null) => {
+      if (ts.isClassDeclaration(n) && n.name) { cls = n.name.text; classes.set(cls.toLowerCase(), cls); }
+      if ((ts.isMethodDeclaration(n) || ts.isFunctionDeclaration(n)) && n.name && ts.isIdentifier(n.name)) record(n.name.text, n.body, ts.isMethodDeclaration(n) ? cls : null);
+      else if ((ts.isPropertyDeclaration(n) || ts.isVariableDeclaration(n) || ts.isPropertyAssignment(n)) && n.name && ts.isIdentifier(n.name)
+        && n.initializer && (ts.isArrowFunction(n.initializer) || ts.isFunctionExpression(n.initializer))) record(n.name.text, n.initializer.body, ts.isPropertyDeclaration(n) ? cls : null);
+      if ((ts.isPropertyDeclaration(n) || ts.isVariableDeclaration(n) || ts.isParameter(n)) && n.name && ts.isIdentifier(n.name)) {
+        const t = typeName(n.type) || newName(n.initializer);
+        if (t) propType.set(n.name.text, t);
+      }
+      if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(n.left)) {
+        const t = newName(n.right);
+        if (t) propType.set(n.left.name.text, t);
+      }
+      ts.forEachChild(n, (c) => visit(c, cls));
+    };
+    visit(sf, null);
+  }
+  const byClass = new Map<string, boolean>();
+  const byName = new Map<string, boolean>();
+  const settled = (d: Def) => d.direct
+    || d.thisCalls.some((c) => (d.cls && byClass.get(`${d.cls}.${c}`)) || (!d.cls && byName.get(c)))
+    || d.bareCalls.some((c) => byName.get(c));
+  for (let round = 0, changed = true; changed && round < 10; round++) {
+    changed = false;
+    for (const [name, list] of defs) {
+      for (const d of list) if (d.cls && !byClass.get(`${d.cls}.${name}`) && settled(d)) { byClass.set(`${d.cls}.${name}`, true); changed = true; }
+      const all = list.every((d) => settled(d));
+      if (all && !byName.get(name)) { byName.set(name, true); changed = true; }
+    }
+  }
+  for (const [name, list] of defs) {
+    if (!byName.has(name)) byName.set(name, false);
+    for (const d of list) if (d.cls && !byClass.has(`${d.cls}.${name}`)) byClass.set(`${d.cls}.${name}`, false);
+  }
+  return { byName, byClass, propType, classes };
+}
+
+/** The helper index for the folders the specs live in: every non-spec .ts/.js file there, capped. */
+export function helperIndexFor(roots: string[], max = 3000): HelperIndex {
+  const SKIP = new Set(["node_modules", "dist", "build", "coverage", "playwright-report", "test-results"]);
+  const files: string[] = [];
+  const seen = new Set<string>();
+  const walk = (d: string) => {
+    if (files.length >= max || seen.has(d)) return;
+    seen.add(d);
+    let entries: fs.Dirent[];
+    try { entries = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      if (files.length >= max) return;
+      if (SKIP.has(e.name) || e.name.startsWith(".")) continue;
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) walk(full);
+      else if (/\.(ts|tsx|js|mjs|cjs)$/.test(e.name) && !/\.d\.ts$/.test(e.name)) files.push(full);
+    }
+  };
+  for (const r of roots) walk(r);
+  return buildHelperIndex(files);
+}
+
+/** The statement right before the one holding `node` called a helper that waits for the page. */
+function afterSettlingHelper(node: ts.Node, helpers: HelperIndex | undefined, local?: Map<string, string>): boolean {
+  if (!helpers || helpers.byName.size === 0) return false;
+  let stmt: ts.Node = node;
+  while (stmt.parent && !ts.isBlock(stmt.parent) && !ts.isSourceFile(stmt.parent)) stmt = stmt.parent;
+  const parent = stmt.parent as ts.Block | ts.SourceFile | undefined;
+  if (!parent) return false;
+  const i = parent.statements.indexOf(stmt as ts.Statement);
+  const prev = i > 0 ? parent.statements[i - 1] : undefined;
+  if (!prev || !ts.isExpressionStatement(prev) || !ts.isAwaitExpression(prev.expression) || !ts.isCallExpression(prev.expression.expression)) return false;
+  const callee = prev.expression.expression.expression;
+  if (ts.isIdentifier(callee)) return helpers.byName.get(callee.text) === true;
+  if (!ts.isPropertyAccessExpression(callee)) return false;
+  const name = callee.name.text;
+  // find the receiver's class: n8n.dataTableDetails.search() -> DataTableDetails.search
+  const recv = callee.expression;
+  const recvName = ts.isPropertyAccessExpression(recv) ? recv.name.text : ts.isIdentifier(recv) ? recv.text : "";
+  const cls = (local && local.get(recvName)) || helpers.propType.get(recvName) || helpers.classes.get(recvName.toLowerCase());
+  if (cls && helpers.byClass.has(`${cls}.${name}`)) return helpers.byClass.get(`${cls}.${name}`) === true;
+  return helpers.byName.get(name) === true;
+}
+
+export function scanSource(code: string, file = "spec.ts", helperSource?: HelperIndex | (() => HelperIndex)): Finding[] {
   const sf = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
+  // built only when a read-once candidate needs it, so most scans never index page objects
+  let helpers: HelperIndex | undefined;
+  let local: Map<string, string> | undefined;
+  const settledBefore = (n: ts.Node): boolean => {
+    if (!helperSource) return false;
+    if (!helpers) {
+      helpers = typeof helperSource === "function" ? helperSource() : helperSource;
+      local = new Map();
+      const v = (x: ts.Node) => {
+        if (ts.isVariableDeclaration(x) && ts.isIdentifier(x.name) && x.initializer && ts.isNewExpression(x.initializer) && ts.isIdentifier(x.initializer.expression)) local!.set(x.name.text, x.initializer.expression.text);
+        ts.forEachChild(x, v);
+      };
+      v(sf);
+    }
+    return afterSettlingHelper(n, helpers, local);
+  };
   const out: Finding[] = [];
   const add = (rule: Rule, node: ts.Node, message: string, extra: Partial<Finding> = {}) => {
     const start = node.getStart(sf);
@@ -201,6 +339,8 @@ export function scanSource(code: string, file = "spec.ts"): Finding[] {
       if (!ok) continue;
       // read inside expect(...).toPass() / expect.poll(): the whole block re-runs, so the read is fresh each attempt
       if (insideRetryCallback(stmt)) continue;
+      // right after a page-object call that already waits for the page (n8n's dataTableDetails.search())
+      if (settledBefore(stmt)) continue;
       const name = d.name.text;
       const parent = stmt.parent;
       if (!ts.isBlock(parent) && !ts.isSourceFile(parent)) continue;
@@ -294,7 +434,7 @@ export function scanSource(code: string, file = "spec.ts"): Finding[] {
         const ex = node.expression.expression;
         const callee = ex.expression.getText(sf);
         const a0 = ex.arguments[0];
-        if ((callee === "expect" || callee === "expect.soft") && a0 && ts.isAwaitExpression(a0) && ts.isCallExpression(a0.expression) && ts.isPropertyAccessExpression(a0.expression.expression) && !insideRetryCallback(node)) {
+        if ((callee === "expect" || callee === "expect.soft") && a0 && ts.isAwaitExpression(a0) && ts.isCallExpression(a0.expression) && ts.isPropertyAccessExpression(a0.expression.expression) && !insideRetryCallback(node) && !settledBefore(node)) {
           const read = a0.expression.expression.name.text;
           const on = a0.expression.expression.expression.getText(sf);
           // Playwright's count/textContent/innerText/allTextContents take no arguments; a DB or API client's do
@@ -375,10 +515,22 @@ export function riskScore(findings: Finding[]): number {
   return Math.min(100, raw);
 }
 
+/** Where page objects for these specs live: each config's folder, else the specs' common folder. */
+export function helperRoots(files: string[], configs: string[]): string[] {
+  if (configs.length) return [...new Set(configs.map((c) => path.dirname(path.resolve(c))))];
+  if (!files.length) return [];
+  let common = path.dirname(path.resolve(files[0]));
+  for (const f of files.slice(1)) { const d = path.dirname(path.resolve(f)); while (!(d + path.sep).startsWith(common + path.sep) && path.dirname(common) !== common) common = path.dirname(common); }
+  return [common];
+}
+
 export function scanFiles(files: string[], configFile: string | string[] | null): { files: FileReport[]; config: Finding[]; ms: number } {
   const t0 = Date.now();
+  const configs0 = configFile == null ? [] : Array.isArray(configFile) ? configFile : [configFile];
+  let index: HelperIndex | undefined;
+  const helpers = () => (index ||= helperIndexFor(helperRoots(files, configs0)));
   const reports = files.map((file) => {
-    const findings = scanSource(fs.readFileSync(file, "utf8"), file);
+    const findings = scanSource(fs.readFileSync(file, "utf8"), file, helpers);
     return { file, findings, score: riskScore(findings) };
   });
   const configs = configFile == null ? [] : Array.isArray(configFile) ? configFile : [configFile];
