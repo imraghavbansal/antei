@@ -67,7 +67,12 @@ test("verifyJson: totals, intervals, signatures and a comparison with the before
 });
 
 test("ci outside a git checkout explains itself, exit 2, no stack trace", () => {
-  const r = run(["ci", "--base", "origin/main"], tmp());
+  // a broken .git in a parent folder (as on a Windows home folder) must give the same message
+  const parent = tmp();
+  fs.writeFileSync(path.join(parent, ".git"), "not a gitfile\n");
+  const d = path.join(parent, "work");
+  fs.mkdirSync(d);
+  const r = run(["ci", "--base", "origin/main"], d);
   assert.strictEqual(r.status, 2);
   assert.match(r.stderr, /run it inside a git checkout/);
   assert.doesNotMatch(r.stderr, /at .*node:/);

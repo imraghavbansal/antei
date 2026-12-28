@@ -36,7 +36,13 @@ export function addedLines(diff: string): Map<string, Set<number>> {
 export type CiResult = { base: string; files: string[]; added: Finding[]; existing: number };
 
 export function runCi(cwd: string, base: string): CiResult {
-  const root = git(["rev-parse", "--show-toplevel"], cwd).trim();
+  let root: string;
+  try { root = git(["rev-parse", "--show-toplevel"], cwd).trim(); }
+  catch (e: any) {
+    // not a repo, a broken .git file in a parent folder, or git missing: all mean "no checkout to compare"
+    const said = String(e.stderr || e.message || e).split("\n").find((l: string) => l.trim()) || "";
+    throw Object.assign(new Error(`not a git repository: ${said.trim()}`), { notRepo: true });
+  }
   let mergeBase = base;
   try { mergeBase = git(["merge-base", base, "HEAD"], root).trim(); } catch {}
   const diff = git(["diff", "-U0", "--no-color", `${mergeBase}`, "--", "."], root);

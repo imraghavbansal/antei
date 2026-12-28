@@ -537,8 +537,8 @@ function doCi() {
     res = runCi(process.cwd(), base);
   } catch (e: any) {
     const msg = String(e.message || e);
-    console.error(/not a git repository/i.test(msg)
-      ? `antei ci: run it inside a git checkout (it compares your branch with ${base})`
+    console.error(e.notRepo
+      ? `antei ci: run it inside a git checkout (it compares your branch with ${base})\n  git said: ${msg.replace(/^not a git repository:\s*/, "")}`
       : `antei ci: git failed: ${msg.split("\n").find((l) => l.trim()) || msg}\n  in CI, check out with fetch-depth: 0 so ${base} exists`);
     process.exit(2);
   }
