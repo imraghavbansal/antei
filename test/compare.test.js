@@ -4,7 +4,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const { compareRuns, compareMarkdown } = require("../dist/compare");
+const { compareRuns, compareMarkdown, checkBrowserLaunch, CompareError } = require("../dist/compare");
 const cli = path.join(__dirname, "..", "dist", "cli.js");
 
 const stat = (id, passed, runs, msg = "Error: expect(received).toBe(expected)\nReceived: \"Loading...\"") => ({
@@ -13,6 +13,12 @@ const stat = (id, passed, runs, msg = "Error: expect(received).toBe(expected)\nR
 });
 const side = (label, tests, workers = 1) => ({ label, rev: label, commit: "abcdef1234567", dirty: false,
   run: { label, when: "2027-01-01T00:00:00Z", command: "", repeat: 20, workers, durationMs: 1000, tests } });
+
+test("compare rejects browser launch failures rather than treating them as test results", () => {
+  const failed = stat("launch", 0, 2, "browserType.launch: spawn EPERM");
+  assert.throws(() => checkBrowserLaunch(side("base", [failed]).run), CompareError);
+  assert.doesNotThrow(() => checkBrowserLaunch(side("base", [stat("assertion", 0, 2)]).run));
+});
 
 test("compare: improved, worse, no clear change and missing tests, each with its own verdict", () => {
   const r = compareRuns(
@@ -33,6 +39,8 @@ test("compare: improved, worse, no clear change and missing tests, each with its
   assert.match(md, /gone on head \(10× on base\)/);
   assert.match(md, /new on head \(11×\)/);
   assert.match(md, /"no clear change" means the runs can't tell the two apart/);
+  assert.match(md, /\*\*same\*\*: No clear difference: base 18\/20 \(90%\), head 17\/20 \(85%\)/);
+  assert.doesNotMatch(md, /\*\*same\*\*: (REJECTED|INCONCLUSIVE)/);
 });
 
 test("compare: different worker counts on the two sides are never called improved", () => {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.8 (not yet released)
+
+- **`compare` stops if the browser can't start.** It used to report every test as failing, which read like a real 0% pass rate. Now it says the browser failed to launch, and nothing is compared or recorded.
+- **Clearer "no clear change" lines.** Comparing a revision with itself printed "REJECTED: the fix passed 57%…" under a "no clear change" result. Now it says "No clear difference: base 25/40 (63%), head 23/40 (58%)…", with a suggested `--repeat` when more runs could tell.
+- The starter's `package-lock.json` is ignored, so `npm install` in the starter doesn't leave an untracked file that marks every compare as "uncommitted changes".
+
 ## 0.4.7 (released 29 Dec 2026)
 
 - **`antei compare <base> <spec...>`** runs the specs on a base revision and on your working tree (or `--head <rev>`) under the same conditions: retries 0, same `--repeat`, `--workers`, `-g` and `--project`.

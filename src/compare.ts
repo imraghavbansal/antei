@@ -29,6 +29,14 @@ const git = (args: string[], cwd: string) => execFileSync("git", args, { cwd, en
 
 export class CompareError extends Error {}
 
+/** A failed browser launch cannot provide a meaningful comparison of test behavior. */
+export function checkBrowserLaunch(run: VerifyRun) {
+  if (run.tests.length && run.tests.every((t) => t.runs > 0 && t.passed === 0 && t.errors.length === t.runs &&
+    t.errors.every((e) => /browserType\.launch:|executable doesn't exist at/i.test(e.message)))) {
+    throw new CompareError("browser failed to launch; check the Playwright browser installation and local permissions. Nothing compared or recorded.");
+  }
+}
+
 /** Link node_modules from the main checkout into the worktree, at the same relative places. */
 function linkModules(root: string, wt: string, dirs: string[]) {
   for (const d of dirs) {
@@ -97,7 +105,11 @@ export function runCompare(o: CompareOptions): CompareResult {
     return path.join(dir, rel);
   };
   const run = (cwd: string, label: string) => {
-    try { return runVerify({ cwd, specs: o.specs, repeat: o.repeat, label, workers: o.workers, project: o.project, extra: o.grep ? ["--grep", o.grep] : [] }); }
+    try {
+      const result = runVerify({ cwd, specs: o.specs, repeat: o.repeat, label, workers: o.workers, project: o.project, extra: o.grep ? ["--grep", o.grep] : [] });
+      checkBrowserLaunch(result);
+      return result;
+    }
     catch (e: any) { if (e && e.interrupted) throw new CompareError("interrupted, nothing compared or recorded"); throw e; }
   };
   try {
@@ -134,7 +146,9 @@ export function compareMarkdown(r: CompareResult): string {
   for (const t of r.tests) {
     const v = t.status === "worse" ? t.regression : t.improvement;
     const worseLine = () => `head is worse: ${t.base.passed}/${t.base.runs} on base → ${t.head.passed}/${t.head.runs} on head; a drop this large happens by chance less than ${t.regression.p < 0.001 ? "0.1" : (t.regression.p * 100).toFixed(1)}% of the time.`;
-    L.push(`**${t.title}**: ${t.status === "worse" ? worseLine() : v.verdict + ": " + v.reason}${v.suggestRuns && t.status === "no clear change" ? ` Try --repeat ${v.suggestRuns}.` : ""}`);
+    const pctOf = (x: { passed: number; runs: number }) => (x.runs ? Math.round((x.passed / x.runs) * 100) : 0);
+    const sameLine = () => `No clear difference: base ${t.base.passed}/${t.base.runs} (${pctOf(t.base)}%), head ${t.head.passed}/${t.head.runs} (${pctOf(t.head)}%). With this many runs the two sides can't be told apart, which doesn't mean they're the same.${t.improvement.suggestRuns ? ` Try --repeat ${t.improvement.suggestRuns} to tell a real difference from chance.` : ""}`;
+    L.push(`**${t.title}**: ${t.status === "worse" ? worseLine() : t.status === "no clear change" ? sameLine() : v.verdict + ": " + v.reason}`);
     const bs = new Set(t.base.signatures.map((s) => s.signature));
     const hs = new Set(t.head.signatures.map((s) => s.signature));
     for (const s of t.base.signatures.filter((s) => !hs.has(s.signature)).slice(0, 3)) L.push(`- gone on head (${s.count}× on base): \`${s.signature.replace(/`/g, "'")}\``);
