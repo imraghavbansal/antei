@@ -22,6 +22,7 @@ import { conditionsOf, signatures } from "./verify";
 import { verifyJson } from "./summary";
 import { analyzeHistory, appendHistory, entryFromRun, historyFile, historyMarkdown, loadHistory } from "./history";
 import { checkProof, makeProof, proofMarkdown, sha256, type Proof } from "./proof";
+import { CompareError, compareMarkdown, runCompare } from "./compare";
 
 const HELP = `antei: find, fix and prove flaky Playwright tests
 
@@ -70,6 +71,9 @@ const HELP = `antei: find, fix and prove flaky Playwright tests
                                      from "@nancys6549/antei/test" are skipped until then; \`check\` fails CI once
                                      an entry has expired, so parked tests can't be forgotten
   antei history [file or title] [--json] [--md pr-summary.md]
+  antei compare <base> <spec...> [--head rev] [--repeat 20] [--workers 1] [-g "title"] [--record] [--json] [--md file] [--fail-on-regression]
+                                     run the specs on <base> (a temporary git worktree; your files are untouched) and on your
+                                     working tree (or --head), same conditions, and compare per test
                                      every run recorded with verify --record (.antei/history.jsonl): pass
                                      rates with ranges, latest vs the last matching run, recurring failures
   antei report [--out flake-proof.html]
@@ -87,7 +91,7 @@ const opt = (name: string, def?: string) => {
 // Catch typos before anything runs: an ignored --repat 5 would silently run 10x and overwrite the saved result.
 const KNOWN_FLAGS = ["ai", "apply", "base", "budget", "check", "days", "dry", "fail-on", "json", "label", "md", "model", "name", "no-offer",
   "no-race", "out", "owner", "project", "reason", "record", "repeat", "replay", "seed", "shadow", "stress", "strict", "tries", "workers",
-  "experimental", "help", "version"];
+  "experimental", "help", "version", "head", "fail-on-regression"];
 function closest(word: string, words: string[]): string | null {
   const dist = (a: string, b: string) => {
     const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
@@ -122,7 +126,7 @@ export function checkArgs(args: string[]): string | null {
   }
   const g = args.indexOf("-g");
   if (g >= 0 && (!args[g + 1] || args[g + 1].startsWith("-"))) return `-g needs a test title to match, e.g. -g "checkout"\n  nothing was run.`;
-  for (const n of ["out", "md", "label", "project", "base", "name", "reason", "owner", "model"]) {
+  for (const n of ["out", "md", "label", "project", "base", "name", "reason", "owner", "model", "head"]) {
     const i = args.indexOf(`--${n}`);
     if (i >= 0 && (!args[i + 1] || args[i + 1].startsWith("--"))) return `--${n} needs a value\n  nothing was run.`;
   }
@@ -147,7 +151,7 @@ function writeOut(file: string, content: string, flagName = "out") {
 const positional = (() => {
   const out: string[] = [];
   for (let i = 1; i < argv.length; i++) {
-    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project", "base", "fail-on", "reason", "owner", "days", "budget", "workers", "seed", "tries", "model", "name", "md"].includes(argv[i].slice(2))) i++; continue; }
+    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project", "base", "fail-on", "reason", "owner", "days", "budget", "workers", "seed", "tries", "model", "name", "md", "head"].includes(argv[i].slice(2))) i++; continue; }
     if (argv[i] === "-g") { i++; continue; }
     out.push(argv[i]);
   }
@@ -240,6 +244,7 @@ function doVerify() {
     const extra = gi >= 0 ? ["--grep", argv[gi + 1]] : [];
     run = runVerify({ cwd, specs: rel.filter((r) => !/^\d+$/.test(r)), repeat, label, project: opt("project"), workers, shadow: flag("shadow"), stress, replay: flag("replay"), replayOut, extra });
   } catch (e: any) {
+    if (e && e.interrupted) { console.error("antei verify: interrupted, nothing was saved or recorded"); process.exit(130); }
     // Playwright stopped before writing results: a bad --project, a broken config, a syntax error...
     const msg = String(e.message || e).replace(/^Playwright produced no JSON report\.\n?/, "").replace(/\x1b\[[0-9;]*m/g, "").trim().split("\n").filter((l) => l.trim() && !/^\s*at /.test(l)).slice(0, 6).map((l) => "  " + l.trim()).join("\n");
     console.error(`${c.red}${c.b}Playwright stopped before running any test${c.r}, so nothing was saved:\n${msg || "  (no error output)"}`);
@@ -572,6 +577,64 @@ function doAudit(dir: string) {
   console.log(`  ${run} fix ${dir}    see the exact replacement for each finding`);
 }
 
+function doCompare() {
+  const [baseRev, ...specs] = positional;
+  if (!baseRev || !specs.length) {
+    console.error("antei compare: give a base revision and at least one spec, e.g. antei compare origin/main tests/checkout.spec.ts --repeat 20");
+    process.exit(2);
+  }
+  const config = findConfig(path.dirname(path.resolve(specs[0])));
+  const cwd = config ? path.dirname(config) : process.cwd();
+  const missing = specs.filter((s) => !fs.existsSync(path.resolve(s)));
+  if (missing.length) { console.error(`antei compare: not found: ${missing.join(", ")}\n  paths are relative to the folder you run antei in (${process.cwd()})`); process.exit(2); }
+  if (!playwrightInstalled(cwd)) { console.error(`antei compare: @playwright/test isn't installed in ${cwd}\n  install it first: npm i -D @playwright/test && npx playwright install chromium`); process.exit(2); }
+  const rel = specs.map((s) => path.relative(cwd, path.resolve(s)).replace(/\\/g, "/"));
+  const repeat = Number(opt("repeat", "20")), workers = Number(opt("workers", "1"));
+  const gi = argv.indexOf("-g");
+  const say = flag("json") ? console.error : console.log;
+  say(`comparing ${rel.join(", ")} on ${baseRev} vs ${opt("head") || "your working tree"}: ${repeat}x each, retries 0, ${workers} worker(s)...`);
+  let stop = false;
+  process.on("SIGINT", () => { stop = true; });
+  let r: ReturnType<typeof runCompare>;
+  try {
+    r = runCompare({ cwd, baseRev, headRev: opt("head"), specs: rel, repeat, workers, project: opt("project"), grep: gi >= 0 ? argv[gi + 1] : undefined, interrupted: () => stop,
+      onDirty: () => console.error("antei compare: working tree has uncommitted or untracked files; head uses the current checkout, base uses the committed revision.") });
+  } catch (e: any) {
+    if (e instanceof CompareError) { console.error(`antei compare: ${e.message}`); process.exit(/interrupted/.test(e.message) ? 130 : 2); }
+    const msg = String(e.message || e).replace(/^Playwright produced no JSON report\.\n?/, "").replace(/\x1b\[[0-9;]*m/g, "").trim().split("\n").filter((l) => l.trim() && !/^\s*at /.test(l)).slice(0, 6).map((l) => "  " + l.trim()).join("\n");
+    console.error(`antei compare: Playwright stopped before running any test, so nothing was compared:\n${msg || "  (no error output)"}`);
+    process.exit(2);
+  }
+  if (!r.tests.length || r.tests.every((t) => t.base.runs === 0 && t.head.runs === 0)) {
+    console.error("antei compare: no test ran on either side. Check the spec path, -g title, --project and test.skip / test.only.");
+    process.exit(2);
+  }
+  if (flag("record")) {
+    const version = (() => { try { return require("../package.json").version; } catch { return undefined; } })();
+    for (const side of [r.base, r.head]) {
+      const e = entryFromRun(side.run, cwd, version);
+      e.label = `compare:${side.label}`;
+      e.revision = { commit: side.commit ? side.commit.slice(0, 12) : null, specsEdited: side.dirty };
+      appendHistory(cwd, e);
+    }
+    say(`${c.dim}recorded both sides in .antei/history.jsonl (see: antei history)${c.r}`);
+  }
+  const md = compareMarkdown(r);
+  if (flag("json")) {
+    process.stdout.write(JSON.stringify({ schemaVersion: 1, base: { rev: r.base.rev, commit: r.base.commit }, head: { rev: r.head.rev, commit: r.head.commit, uncommittedChanges: r.head.dirty },
+      conditions: r.conditions, tests: r.tests.map((t) => ({ id: t.id, file: t.file, title: t.title, status: t.status, base: t.base, head: t.head,
+        improvement: { verdict: t.improvement.verdict, reason: t.improvement.reason, p: t.improvement.p, suggestRuns: t.improvement.suggestRuns },
+        regression: { verdict: t.regression.verdict, reason: t.regression.reason, p: t.regression.p } })) }, null, 2) + "\n");
+  } else console.log("\n" + md);
+  const out = opt("md");
+  if (out) { writeOut(out, md + "\n", "md"); say(`wrote ${out}`); }
+  const worse = r.tests.filter((t) => t.status === "worse");
+  if (flag("fail-on-regression") && worse.length) {
+    console.error(`${c.red}${c.b}${worse.length} test(s) clearly worse on head${c.r} (--fail-on-regression): ${worse.map((t) => t.title).join(", ")}`);
+    process.exit(1);
+  }
+}
+
 function doHistory(filter?: string) {
   const config = findConfig(process.cwd());
   const cwd = config ? path.dirname(config) : process.cwd();
@@ -671,6 +734,7 @@ switch (cmd) {
   case "init": doInit(positional[0] || "."); break;
   case "audit": doAudit(positional[0] || "."); break;
   case "history": doHistory(positional[0]); break;
+  case "compare": doCompare(); break;
   case undefined: case "-h": case "--help": case "help": console.log(HELP); break;
   default: console.error(`antei: unknown command "${cmd}"\n\n${HELP}`); process.exit(2);
 }

@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased compare changes (package version 0.4.6)
+
+- **`antei compare <base> <spec...>`** runs the specs on a base revision and on your working tree (or `--head <rev>`) under the same conditions: retries 0, same `--repeat`, `--workers`, `-g` and `--project`.
+  - Per test, it reports improved / worse / no clear change, with both pass counts, test time, the verdict and its chance level, and failure signatures that are gone, new, or on both sides.
+  - `--record` adds both sides to history. `--md` writes PR text, and `--json` is for scripts.
+  - `--fail-on-regression` is opt-in.
+  - The base revision runs in a temporary git worktree, so the working directory and uncommitted changes are never touched.
+- **Interrupted runs are never saved.** If Playwright was stopped (Ctrl+C), `verify` and `compare` say so, save and record nothing, and `compare` removes its worktree.
+- **`examples/github-actions/antei-compare.yml`** compares the specs a PR changed on base vs the PR. It writes the result to the job summary and keeps `.antei/history.jsonl` between runs with `actions/cache`. Blocking only happens when `ANTEI_BLOCK_ON_REGRESSION` is set to `true`. Documented in `docs/github-actions-compare.md`.
+
+## 0.4.6 (released 29 Dec 2026)
+
+- README and npm description lead with "Find likely flaky Playwright tests. Verify fixes with evidence." No code changes.
+
 ## 0.4.5 (released 28 Dec 2026)
 
 - **Options are checked before anything runs.**

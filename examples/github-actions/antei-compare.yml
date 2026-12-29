@@ -1,0 +1,68 @@
+# Copy to .github/workflows/antei-compare.yml
+# On each pull request, the Playwright specs the PR changed are run on the base branch and on the PR,
+# under the same conditions, and the comparison is written to the job summary.
+# Results are kept across runs in .antei/history.jsonl via actions/cache.
+# It never blocks a merge unless you set the repository variable ANTEI_BLOCK_ON_REGRESSION to "true".
+name: antei compare
+on:
+  pull_request:
+    paths: ["**/*.spec.ts", "**/*.spec.js", "**/*.test.ts", "**/*.e2e.ts"]
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0            # antei needs the base branch's commits
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      - name: Restore antei history
+        uses: actions/cache/restore@v4
+        with:
+          path: .antei/history.jsonl
+          key: antei-history-pr-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            antei-history-pr-${{ github.event.pull_request.number }}-
+
+      - name: Compare changed specs on base vs this PR
+        env:
+          BASE: origin/${{ github.base_ref }}
+          BLOCK: ${{ vars.ANTEI_BLOCK_ON_REGRESSION }}
+        shell: bash
+        run: |
+          mapfile -d '' -t ALL_SPECS < <(git diff --name-only -z --diff-filter=M "$BASE"...HEAD -- '*.spec.ts' '*.spec.js' '*.test.ts' '*.e2e.ts')
+          SPECS=("${ALL_SPECS[@]:0:5}")
+          if [ "${#SPECS[@]}" -eq 0 ]; then echo "No existing spec changed; nothing to compare." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          FLAGS=(); if [ "$BLOCK" = "true" ]; then FLAGS+=(--fail-on-regression); fi
+          STATUS=0
+          npx -y -p @nancys6549/antei@latest antei compare "$BASE" "${SPECS[@]}" \
+            --repeat 20 --workers 1 --record --md antei-compare.md "${FLAGS[@]}" || STATUS=$?
+          if [ ! -f antei-compare.md ]; then echo "Comparison did not produce a report." >> "$GITHUB_STEP_SUMMARY"; if [ "$STATUS" -eq 0 ]; then STATUS=2; fi; exit "$STATUS"; fi
+          cat antei-compare.md >> "$GITHUB_STEP_SUMMARY"
+          npx -y -p @nancys6549/antei@latest antei history --md antei-history.md && \
+            { echo; echo "<details><summary>All recorded runs</summary>"; echo; cat antei-history.md; echo "</details>"; } >> "$GITHUB_STEP_SUMMARY"
+          exit $STATUS
+
+      - name: Save antei history
+        if: always() && hashFiles('.antei/history.jsonl') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .antei/history.jsonl
+          key: antei-history-pr-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Upload comparison evidence
+        if: always() && hashFiles('antei-compare.md') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: antei-compare-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            antei-compare.md
+            .antei/history.jsonl
+          include-hidden-files: true

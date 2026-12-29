@@ -1,6 +1,6 @@
 {
   "name": "@nancys6549/antei",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "description": "Find likely flaky Playwright tests. Verify fixes with evidence: static scan, retries-off before/after verdicts, local reliability history",
   "bin": {
     "antei": "dist/cli.js"
@@ -13,7 +13,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/scan.test.js test/fix.test.js test/verify.test.js test/ci.test.js test/quarantine.test.js test/race.test.js test/redact.test.js test/proof.test.js test/eslint.test.js test/aifix.test.js test/stats.test.js test/signature.test.js test/firstlook.test.js test/onboarding.test.js test/shadow-policy.test.js test/history.test.js test/journey.test.js",
+    "test": "npm run build && node --test test/scan.test.js test/fix.test.js test/verify.test.js test/ci.test.js test/quarantine.test.js test/race.test.js test/redact.test.js test/proof.test.js test/eslint.test.js test/aifix.test.js test/stats.test.js test/signature.test.js test/firstlook.test.js test/onboarding.test.js test/shadow-policy.test.js test/history.test.js test/journey.test.js test/compare.test.js",
     "prepublishOnly": "npm test"
   },
   "keywords": [

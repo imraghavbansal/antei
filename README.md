@@ -225,6 +225,22 @@ Recurring failures (seen in 2+ recorded runs):
 - **Time**: each run shows its total test time, and each test shows recorded runs, test runs and test time in total.
 - **What it doesn't track:** the browser version, the app's own version, or CI machine load. If those changed between runs, a difference can come from them rather than from the test.
 
+## Compare two revisions: `antei compare`
+
+Run the same specs on a base revision and on your working tree, under the same conditions, and compare each test:
+
+```bash
+npx antei compare origin/main tests/checkout.spec.ts --repeat 20               # base vs your working tree
+npx antei compare v1.2.0 tests/checkout.spec.ts --head main --repeat 20        # any two revisions
+npx antei compare origin/main tests/checkout.spec.ts --record --md pr.md       # keep both runs in history, write PR text
+```
+
+- The base revision is checked out into a temporary git worktree, so **your files and uncommitted changes are never touched**. The worktree is removed afterwards, including after Ctrl+C.
+- Each test is marked **improved / worse / no clear change**, with both pass counts, test time, and which failure signatures disappeared or appeared.
+- `--fail-on-regression` (opt-in) exits 1 when a test is clearly worse on head. "No clear change" never fails.
+- For CI, see `docs/github-actions-compare.md`. It has an example workflow that keeps history between runs.
+- **Limits:** both sides share your `node_modules`, run one after the other on the same machine, and only specs that exist on both sides can be compared.
+
 ## Prove it: one strict gate for the PR
 
 ```

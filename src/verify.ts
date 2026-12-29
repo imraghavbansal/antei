@@ -154,6 +154,10 @@ export function runVerify(opts: { cwd: string; specs: string[]; repeat: number; 
     env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: "", ...(opts.shadow ? { ANTEI_SHADOW: "1" } : {}), ...(opts.stress ? { ANTEI_STRESS: String(opts.stress) } : {}), ...(opts.shadow || opts.stress ? { ANTEI_SHADOW_DIR: shadowDir } : {}), ...(opts.replay ? { ANTEI_REPLAY: "replay", ...(opts.replayOut ? { ANTEI_REPLAY_OUT: opts.replayOut } : {}) } : {}) },
   });
   const out = res.stdout || "";
+  // Ctrl+C: Playwright stops early and may still print a partial report. Never treat that as a result.
+  if (res.signal === "SIGINT" || res.signal === "SIGTERM" || res.status === 130 || /"status":\s*"interrupted"/.test(out)) {
+    throw Object.assign(new Error("interrupted"), { interrupted: true });
+  }
   const jsonStart = out.indexOf("{");
   if (jsonStart < 0) throw new Error("Playwright produced no JSON report.\n" + (res.stderr || out).slice(0, 2000));
   const report = JSON.parse(out.slice(jsonStart));
