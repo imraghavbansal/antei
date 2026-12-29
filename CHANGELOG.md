@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased compare changes (package version 0.4.6)
+## 0.4.7 (released 29 Dec 2026)
 
 - **`antei compare <base> <spec...>`** runs the specs on a base revision and on your working tree (or `--head <rev>`) under the same conditions: retries 0, same `--repeat`, `--workers`, `-g` and `--project`.
   - Per test, it reports improved / worse / no clear change, with both pass counts, test time, the verdict and its chance level, and failure signatures that are gone, new, or on both sides.
