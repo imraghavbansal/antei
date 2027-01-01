@@ -43,7 +43,7 @@ jobs:
           FLAGS=(); if [ "$BLOCK" = "true" ]; then FLAGS+=(--fail-on-regression); fi
           STATUS=0
           npx -y -p @nancys6549/antei@latest antei compare "$BASE" "${SPECS[@]}" \
-            --repeat 20 --workers 1 --record --md antei-compare.md "${FLAGS[@]}" || STATUS=$?
+            --repeat 20 --workers 1 --max-minutes 15 --record --md antei-compare.md --html antei-report.html "${FLAGS[@]}" || STATUS=$?
           if [ ! -f antei-compare.md ]; then echo "Comparison did not produce a report." >> "$GITHUB_STEP_SUMMARY"; if [ "$STATUS" -eq 0 ]; then STATUS=2; fi; exit "$STATUS"; fi
           cat antei-compare.md >> "$GITHUB_STEP_SUMMARY"
           npx -y -p @nancys6549/antei@latest antei history --md antei-history.md && \
@@ -64,5 +64,6 @@ jobs:
           name: antei-compare-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             antei-compare.md
+            antei-report.html
             .antei/history.jsonl
           include-hidden-files: true

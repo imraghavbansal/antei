@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.9 (not yet released)
+
+- **Fix confidence report:** `antei compare --html report.html` writes one self-contained page for PR review. Per test, it shows the pass rate with its 95% range on both sides, failure signatures gone, new or on both sides, test time, whether the conditions matched, and a recommended next step. It has no scripts and loads nothing from the network, and test titles are escaped.
+- **Next step per test**, in the Markdown and JSON output too (`next`). A summary line counts improved, worse and no-clear-change results and the total run time.
+- **Time budget:** `--max-minutes N` times 3 runs of the base first, then sizes the rest so both sides fit. The run count depends only on timing, never on pass or fail results, so the verdict's statistics stay valid. When it has to run fewer than `--repeat`, the terminal, Markdown, HTML and JSON (`budget`) all say so.
+- **Cost estimate:** `--ci-cost-per-minute 0.008` prints test-time minutes × price, excluding install and browser setup.
+- The GitHub Actions example uses `--max-minutes 15` and adds the HTML report to its evidence artifact.
+
+
 ## 0.4.8 (released 29 Dec 2026)
 
 - **`compare` stops if the browser can't start.** It used to report every test as failing, which read like a real 0% pass rate. Now it says the browser failed to launch, and nothing is compared or recorded.

@@ -237,6 +237,8 @@ npx antei compare origin/main tests/checkout.spec.ts --record --md pr.md       #
 
 - The base revision is checked out into a temporary git worktree, so **your files and uncommitted changes are never touched**. The worktree is removed afterwards, including after Ctrl+C.
 - Each test is marked **improved / worse / no clear change**, with both pass counts, test time, and which failure signatures disappeared or appeared.
+- `--html report.html` writes a **fix confidence report** for the PR: pass rates with 95% ranges, failure signatures gone or new, test time, matched conditions, and a next step per test. It's one file with no scripts and nothing loaded from the network.
+- `--max-minutes 10` keeps the whole comparison within a time budget. antei times 3 runs first, then sizes the rest from timing only (never from results), and says when it had to run fewer than you asked. `--ci-cost-per-minute 0.008` prints an estimate of the test-time cost.
 - `--fail-on-regression` (opt-in) exits 1 when a test is clearly worse on head. "No clear change" never fails.
 - For CI, see `docs/github-actions-compare.md`. It has an example workflow that keeps history between runs.
 - **Limits:** both sides share your `node_modules`, run one after the other on the same machine, and only specs that exist on both sides can be compared.

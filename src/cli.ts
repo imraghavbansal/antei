@@ -22,7 +22,8 @@ import { conditionsOf, signatures } from "./verify";
 import { verifyJson } from "./summary";
 import { analyzeHistory, appendHistory, entryFromRun, historyFile, historyMarkdown, loadHistory } from "./history";
 import { checkProof, makeProof, proofMarkdown, sha256, type Proof } from "./proof";
-import { CompareError, compareMarkdown, runCompare } from "./compare";
+import { CompareError, compareMarkdown, nextAction, runCompare } from "./compare";
+import { compareHtml } from "./compareReport";
 
 const HELP = `antei: find, fix and prove flaky Playwright tests
 
@@ -71,7 +72,8 @@ const HELP = `antei: find, fix and prove flaky Playwright tests
                                      from "@nancys6549/antei/test" are skipped until then; \`check\` fails CI once
                                      an entry has expired, so parked tests can't be forgotten
   antei history [file or title] [--json] [--md pr-summary.md]
-  antei compare <base> <spec...> [--head rev] [--repeat 20] [--workers 1] [-g "title"] [--record] [--json] [--md file] [--fail-on-regression]
+  antei compare <base> <spec...> [--head rev] [--repeat 20] [--workers 1] [-g "title"] [--record] [--json] [--md file] [--html file]
+                [--max-minutes N] [--ci-cost-per-minute 0.008] [--fail-on-regression]
                                      run the specs on <base> (a temporary git worktree; your files are untouched) and on your
                                      working tree (or --head), same conditions, and compare per test
                                      every run recorded with verify --record (.antei/history.jsonl): pass
@@ -91,7 +93,7 @@ const opt = (name: string, def?: string) => {
 // Catch typos before anything runs: an ignored --repat 5 would silently run 10x and overwrite the saved result.
 const KNOWN_FLAGS = ["ai", "apply", "base", "budget", "check", "days", "dry", "fail-on", "json", "label", "md", "model", "name", "no-offer",
   "no-race", "out", "owner", "project", "reason", "record", "repeat", "replay", "seed", "shadow", "stress", "strict", "tries", "workers",
-  "experimental", "help", "version", "head", "fail-on-regression"];
+  "experimental", "help", "version", "head", "fail-on-regression", "html", "max-minutes", "ci-cost-per-minute"];
 function closest(word: string, words: string[]): string | null {
   const dist = (a: string, b: string) => {
     const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
@@ -121,12 +123,16 @@ export function checkArgs(args: string[]): string | null {
       return `--${name} needs a whole number${min > 0 ? ` of at least ${min}` : ""}, got ${v === undefined || v.startsWith("--") ? "nothing" : `"${v}"`}\n  nothing was run.`;
     return null;
   };
-  for (const [n, min] of [["repeat", 1], ["workers", 1], ["tries", 1], ["budget", 1], ["days", 1], ["seed", 0]] as const) {
+  for (const [n, min] of [["repeat", 1], ["workers", 1], ["tries", 1], ["budget", 1], ["days", 1], ["seed", 0], ["max-minutes", 1]] as const) {
     const err = int(n, min); if (err) return err;
   }
   const g = args.indexOf("-g");
   if (g >= 0 && (!args[g + 1] || args[g + 1].startsWith("-"))) return `-g needs a test title to match, e.g. -g "checkout"\n  nothing was run.`;
-  for (const n of ["out", "md", "label", "project", "base", "name", "reason", "owner", "model", "head"]) {
+  {
+    const i = args.indexOf("--ci-cost-per-minute");
+    if (i >= 0 && !(/^\d*\.?\d+$/.test(args[i + 1] || ""))) return `--ci-cost-per-minute needs a price per minute, e.g. 0.008\n  nothing was run.`;
+  }
+  for (const n of ["out", "md", "label", "project", "base", "name", "reason", "owner", "model", "head", "html"]) {
     const i = args.indexOf(`--${n}`);
     if (i >= 0 && (!args[i + 1] || args[i + 1].startsWith("--"))) return `--${n} needs a value\n  nothing was run.`;
   }
@@ -151,7 +157,7 @@ function writeOut(file: string, content: string, flagName = "out") {
 const positional = (() => {
   const out: string[] = [];
   for (let i = 1; i < argv.length; i++) {
-    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project", "base", "fail-on", "reason", "owner", "days", "budget", "workers", "seed", "tries", "model", "name", "md", "head"].includes(argv[i].slice(2))) i++; continue; }
+    if (argv[i].startsWith("--")) { if (["repeat", "label", "out", "project", "base", "fail-on", "reason", "owner", "days", "budget", "workers", "seed", "tries", "model", "name", "md", "head", "html", "max-minutes", "ci-cost-per-minute"].includes(argv[i].slice(2))) i++; continue; }
     if (argv[i] === "-g") { i++; continue; }
     out.push(argv[i]);
   }
@@ -598,6 +604,10 @@ function doCompare() {
   let r: ReturnType<typeof runCompare>;
   try {
     r = runCompare({ cwd, baseRev, headRev: opt("head"), specs: rel, repeat, workers, project: opt("project"), grep: gi >= 0 ? argv[gi + 1] : undefined, interrupted: () => stop,
+      maxMinutes: opt("max-minutes") ? Number(opt("max-minutes")) : undefined,
+      onBudget: (b) => say(b.reduced
+        ? `budget: --max-minutes ${b.maxMinutes} fits ${b.used} runs per side (asked for ${b.requested}); about ${b.estimatedMinutes} min in total. Fewer runs means wider ranges and more "no clear change" results.`
+        : `budget: ${b.used} runs per side fit in --max-minutes ${b.maxMinutes} (about ${b.estimatedMinutes} min)`),
       onDirty: () => console.error("antei compare: working tree has uncommitted or untracked files; head uses the current checkout, base uses the committed revision.") });
   } catch (e: any) {
     if (e instanceof CompareError) { console.error(`antei compare: ${e.message}`); process.exit(/interrupted/.test(e.message) ? 130 : 2); }
@@ -622,12 +632,19 @@ function doCompare() {
   const md = compareMarkdown(r);
   if (flag("json")) {
     process.stdout.write(JSON.stringify({ schemaVersion: 1, base: { rev: r.base.rev, commit: r.base.commit }, head: { rev: r.head.rev, commit: r.head.commit, uncommittedChanges: r.head.dirty },
-      conditions: r.conditions, tests: r.tests.map((t) => ({ id: t.id, file: t.file, title: t.title, status: t.status, base: t.base, head: t.head,
+      conditions: r.conditions, ...(r.budget ? { budget: r.budget } : {}), tests: r.tests.map((t) => ({ id: t.id, file: t.file, title: t.title, status: t.status, next: nextAction(t, r.conditions.repeat), base: t.base, head: t.head,
         improvement: { verdict: t.improvement.verdict, reason: t.improvement.reason, p: t.improvement.p, suggestRuns: t.improvement.suggestRuns },
         regression: { verdict: t.regression.verdict, reason: t.regression.reason, p: t.regression.p } })) }, null, 2) + "\n");
   } else console.log("\n" + md);
   const out = opt("md");
   if (out) { writeOut(out, md + "\n", "md"); say(`wrote ${out}`); }
+  const html = opt("html");
+  if (html) { writeOut(html, compareHtml(r, ["npx antei", ...argv.filter((a, i) => !(argv[i - 1] === "--html") && a !== "--html")].join(" ")), "html"); say(`wrote ${html} (fix confidence report)`); }
+  const rate = opt("ci-cost-per-minute");
+  if (rate) {
+    const wall = (r.base.run.durationMs + r.head.run.durationMs) / 60000;
+    say(`estimated CI cost: ${wall.toFixed(1)} min of test runs × $${rate}/min ≈ $${(wall * Number(rate)).toFixed(2)} (test time only; install and browser setup not included)`);
+  }
   const worse = r.tests.filter((t) => t.status === "worse");
   if (flag("fail-on-regression") && worse.length) {
     console.error(`${c.red}${c.b}${worse.length} test(s) clearly worse on head${c.r} (--fail-on-regression): ${worse.map((t) => t.title).join(", ")}`);
