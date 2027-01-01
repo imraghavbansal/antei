@@ -1,4 +1,8 @@
+<p align="center"><img src="https://raw.githubusercontent.com/nancy6547/antei/main/assets/brand/antei-banner.png" alt="antei: find likely flaky Playwright tests, verify fixes with evidence" width="100%"></p>
+
 # antei 安定
+
+**Try it in your browser, no install:** https://nancy6547.github.io/antei
 
 **Find likely flaky Playwright tests. Verify fixes with evidence.**
 
