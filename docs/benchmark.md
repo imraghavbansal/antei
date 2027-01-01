@@ -1,5 +1,7 @@
 # antei benchmark: real flaky tests that real teams fixed
 
+> **Newer:** a fresh, pre-registered run on 4 more unseen repos with antei 0.4.9 frozen gives 25 of 26 pattern fixes flagged, and 39 of 512 (8%) of all flaky fixes. See [benchmark-fresh.md](benchmark-fresh.md).
+
 Last run: 27 Dec 2026. Rerun it yourself with `sh bench/run.sh` (clones the repos' history, about 1 GB, and takes about 15 minutes).
 
 ## Scorecard

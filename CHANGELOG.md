@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.4.9 (not yet released)
+## Unreleased
+
+- docs: fresh pre-registered benchmark (docs/benchmark-fresh.md, bench/fresh/): 25 of 26 pattern fixes flagged on 4 unseen repos with 0.4.9 frozen; 39 of 512 (8%) of all flaky fixes.
+
+## 0.4.9 (released 1 Jan 2027)
 
 - **Fix confidence report:** `antei compare --html report.html` writes one self-contained page for PR review. Per test, it shows the pass rate with its 95% range on both sides, failure signatures gone, new or on both sides, test time, whether the conditions matched, and a recommended next step. It has no scripts and loads nothing from the network, and test titles are escaped.
 - **Next step per test**, in the Markdown and JSON output too (`next`). A summary line counts improved, worse and no-clear-change results and the total run time.

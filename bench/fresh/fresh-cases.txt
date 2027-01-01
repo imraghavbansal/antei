@@ -1,0 +1,32 @@
+RocketChat/Rocket.Chat | b634242ae | hard sleep | HIT | navbar.ts | test: fix flaky omnichannel status toggle assertion in navbar page obj
+RocketChat/Rocket.Chat | b634242ae | read-once stored | HIT | navbar.ts | test: fix flaky omnichannel status toggle assertion in navbar page obj
+RocketChat/Rocket.Chat | cbbcd4760 | read-once inline | HIT | e2ee-file-encryption.spec.ts | test: add guards to composer focus to prevent flakyness (#41106)
+RocketChat/Rocket.Chat | cbbcd4760 | read-once inline | HIT | messaging.spec.ts | test: add guards to composer focus to prevent flakyness (#41106)
+TryGhost/Ghost | 54749e4a4 | added await | HIT | portal.test.ts | Fixed flaky Admin X Settings acceptance tests (#26238)
+TryGhost/Ghost | 6e6e60440 | networkidle | HIT | upgrade.spec.js | Fixed flaky portal browser tests in CI (#26436)
+TryGhost/Ghost | 950d7213b | hard sleep | HIT | gallery-card.test.js | Fix flaky gallery and markdown E2E tests by waiting for upload complet
+TryGhost/Ghost | a108193af | networkidle | HIT | e2e-browser-utils.js | Fixed flaky portal upgrade browser tests by waiting for Stripe webhook
+strapi/strapi | 82460d7ac | added await | HIT | settings.spec.ts | release: 5.5.0 (#22340)
+strapi/strapi | 82460d7ac | read-once stored | HIT | preview.spec.ts | release: 5.5.0 (#22340)
+strapi/strapi | 906f82d71 | added await | HIT | release-details-page.spec.ts | feat(content-manager): integrate review workflows with releases (#2188
+strapi/strapi | ee56af7ae | added await | HIT | history.spec.ts | chore: re-enable history e2e tests (#21739)
+strapi/strapi | ef5133107 | hard sleep | MISS | media-library-upload.spec.ts | test(tests): migrate the media-library e2e domain to the ui suite (#28
+strapi/strapi | ef5133107 | networkidle | HIT | grid-view.spec.ts | test(tests): migrate the media-library e2e domain to the ui suite (#28
+strapi/strapi | ef5133107 | networkidle | HIT | media-library-permissions.spec.ts | test(tests): migrate the media-library e2e domain to the ui suite (#28
+toeverything/AFFiNE | 005c02f14 | hard sleep | HIT | editor.spec.ts | fix(core): flaky tests (#5804)
+toeverything/AFFiNE | 005c02f14 | read-once inline | HIT | editor.spec.ts | fix(core): flaky tests (#5804)
+toeverything/AFFiNE | 27b14af38 | hard sleep | HIT | local-first-workspace-list.spec.ts | test: fix flaky on `local-first-workspace-list.spec.ts` (#2727)
+toeverything/AFFiNE | 2a9a6855f | read-once inline | HIT | basic.spec.ts | test(core): rewrite some flaky assertions (#5287)
+toeverything/AFFiNE | 2a9a6855f | read-once inline | HIT | image-preview.spec.ts | test(core): rewrite some flaky assertions (#5287)
+toeverything/AFFiNE | 2a9a6855f | read-once inline | HIT | shortcuts.spec.ts | test(core): rewrite some flaky assertions (#5287)
+toeverything/AFFiNE | 80d451cc5 | hard sleep | HIT | links.spec.ts | fix(editor): flaky e2e test (#11144)
+toeverything/AFFiNE | 9c55edeb6 | read-once stored | HIT | edgeless-mindmap.spec.ts | feat(server): adapt gemini3.1 preview (#14583)
+toeverything/AFFiNE | a4e2242b8 | hard sleep | HIT | quick-search.spec.ts | chore: bump playwright (#13947)
+toeverything/AFFiNE | bfd3c6461 | hard sleep | HIT | links.spec.ts | test: add mutex to clipboard copy & paste operation to reduce flaky (#
+toeverything/AFFiNE | bfd3c6461 | hard sleep | HIT | quick-search.spec.ts | test: add mutex to clipboard copy & paste operation to reduce flaky (#
+{
+  'RocketChat/Rocket.Chat': [ 4, 4 ],
+  'TryGhost/Ghost': [ 4, 4 ],
+  'strapi/strapi': [ 6, 7 ],
+  'toeverything/AFFiNE': [ 11, 11 ]
+}
